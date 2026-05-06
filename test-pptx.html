@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>pptxviewjs test</title></head>
+<body>
+<h2>pptxviewjs 验证测试</h2>
+<div id="status">加载中...</div>
+<canvas id="canvas" style="border:1px solid #ccc;max-width:100%"></canvas>
+<div>
+  <button id="prevBtn">上一页</button>
+  <span id="pageInfo">-/-</span>
+  <button id="nextBtn">下一页</button>
+</div>
+<pre id="log" style="background:#f5f5f5;padding:8px;margin-top:8px;max-height:300px;overflow:auto;font-size:12px"></pre>
+
+<!-- Load UMD libs via script tags so they set globalThis.JSZip and globalThis.Chart -->
+<script src="./node_modules/jszip/dist/jszip.min.js"></script>
+<script src="./node_modules/chart.js/dist/chart.umd.min.js"></script>
+
+<script type="importmap">
+{
+  "imports": {
+    "pptxviewjs": "./node_modules/pptxviewjs/dist/PptxViewJS.es.js",
+    "chart.js/auto": "./stub-chart-auto.js",
+    "jszip": "./stub-empty.js"
+  }
+}
+</script>
+<script type="module">
+import PptxViewJS from 'pptxviewjs';
+
+function log(msg) {
+  const el = document.getElementById('log');
+  el.textContent += msg + '\n';
+  console.log(msg);
+}
+
+const viewer = new PptxViewJS.PPTXViewer({ debug: true });
+const canvas = document.getElementById('canvas');
+const status = document.getElementById('status');
+const pageInfo = document.getElementById('pageInfo');
+
+async function loadAndRender() {
+  try {
+    // Verify globals are available
+    log('window.JSZip: ' + (typeof window.JSZip !== 'undefined'));
+    log('window.Chart: ' + (typeof window.Chart !== 'undefined'));
+
+    const resp = await fetch('./test-sample.pptx');
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const buf = await resp.arrayBuffer();
+    log(`文件大小: ${buf.byteLength} bytes`);
+
+    await viewer.loadFile(buf);
+    const count = viewer.getSlideCount();
+    log(`加载成功！共 ${count} 页`);
+    status.textContent = `加载成功！共 ${count} 页`;
+
+    await viewer.renderSlide(0, canvas);
+    log(`第 1 页渲染完成 ✓`);
+    pageInfo.textContent = `1 / ${count}`;
+
+    // Verify canvas has non-empty content
+    const ctx = canvas.getContext('2d');
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const hasContent = imageData.data.some(v => v !== 0);
+    log(`Canvas 尺寸: ${canvas.width}x${canvas.height}`);
+    log(`Canvas 内容: ${hasContent ? '有内容 ✓' : '可能为空'}`);
+
+    // Render page 2
+    await viewer.renderSlide(1, canvas);
+    log(`第 2 页渲染完成 ✓`);
+    pageInfo.textContent = `2 / ${count}`;
+
+    log('\n✅ pptxviewjs 验证通过！');
+    status.textContent = '✅ 验证通过！pptxviewjs 可正常加载和渲染 PPTX';
+  } catch (err) {
+    status.textContent = '❌ 失败: ' + err.message;
+    log('❌ 错误: ' + err.message);
+    log(err.stack);
+  }
+}
+
+document.getElementById('prevBtn').onclick = async () => {
+  await viewer.previousSlide(canvas);
+  const idx = viewer.getCurrentSlideIndex();
+  pageInfo.textContent = `${idx + 1} / ${viewer.getSlideCount()}`;
+};
+document.getElementById('nextBtn').onclick = async () => {
+  await viewer.nextSlide(canvas);
+  const idx = viewer.getCurrentSlideIndex();
+  pageInfo.textContent = `${idx + 1} / ${viewer.getSlideCount()}`;
+};
+
+loadAndRender();
+</script>
+</body>
+</html>
