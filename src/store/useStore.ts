@@ -155,6 +155,8 @@ export const useStore = create<AppState>()(
         if (newXP >= 50 && !newSkins.includes('red')) newSkins.push('red');
         if (newXP >= 150 && !newSkins.includes('gold')) newSkins.push('gold');
         if (newXP >= 300 && !newSkins.includes('rainbow')) newSkins.push('rainbow');
+        if (newXP >= 500 && !newSkins.includes('calico')) newSkins.push('calico');
+        if (newXP >= 800 && !newSkins.includes('tabby')) newSkins.push('tabby');
         return { totalXP: newXP, unlockedSkins: newSkins };
       }),
       unlockSkin: (skinId) => set((s) => ({

@@ -103,10 +103,11 @@ function createPopupWindow(explanation, position) {
 
 function createTray() {
   try {
-    const trayIcon = nativeImage.createEmpty();
-    tray = new Tray(trayIcon);
-  } catch {
     tray = new Tray(iconPath);
+  } catch {
+    // Fallback: nativeImage from buffer
+    const img = nativeImage.createFromPath(iconPath);
+    tray = new Tray(img);
   }
 
   updateTrayMenu();

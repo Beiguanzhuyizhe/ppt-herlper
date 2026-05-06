@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Spin, Button, Input, Tag, message } from 'antd';
 import { SendOutlined, CloseOutlined, BookOutlined } from '@ant-design/icons';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { explainTerm, askFollowUp } from '../services/api';
 import { useStore, DictEntry } from '../store/useStore';
 import dayjs from 'dayjs';
@@ -9,6 +11,18 @@ interface FloatingPopupProps {
   text: string;
   position: { x: number; y: number };
   onClose: () => void;
+}
+
+/** Extract a short keyword from pasted text for dictionary storage */
+function extractTerm(text: string): string {
+  const trimmed = text.trim();
+  // If it's already short, use as-is
+  if (trimmed.length <= 40) return trimmed;
+  // Take the first sentence or line
+  const match = trimmed.match(/^[^，。；\n]+/);
+  if (match && match[0].length <= 40) return match[0];
+  // Fallback: first 40 chars
+  return trimmed.substring(0, 40) + '…';
 }
 
 export default function FloatingPopup({ text, position, onClose }: FloatingPopupProps) {
@@ -27,6 +41,8 @@ export default function FloatingPopup({ text, position, onClose }: FloatingPopup
   const [followUp, setFollowUp] = useState('');
   const [followUpLoading, setFollowUpLoading] = useState(false);
 
+  const shortTerm = extractTerm(text);
+
   useEffect(() => {
     const context = '';
     explainTerm(text, context, apiKey, apiProvider, modelName, personality, apiBaseUrl || undefined)
@@ -42,15 +58,16 @@ export default function FloatingPopup({ text, position, onClose }: FloatingPopup
   }, [text]);
 
   const handleAddToDict = () => {
-    if (dictionary.find((d) => d.term.toLowerCase() === text.toLowerCase())) {
+    // Check by extracted short term to avoid duplicates
+    if (dictionary.find((d) => d.term.toLowerCase() === shortTerm.toLowerCase())) {
       message.info('已在词典中');
       return;
     }
     const entry: DictEntry = {
       id: Date.now().toString(),
-      term: text,
+      term: shortTerm,
       definition: content,
-      context: '',
+      context: text, // store the original full text as context
       course: '剪贴板',
       createdAt: dayjs().format('YYYY-MM-DD HH:mm'),
       timesReviewed: 1,
@@ -76,13 +93,13 @@ export default function FloatingPopup({ text, position, onClose }: FloatingPopup
     setFollowUpLoading(false);
   };
 
-  const left = Math.min(position.x + 10, window.innerWidth - 340);
-  const top = Math.min(position.y + 10, window.innerHeight - 320);
+  const left = Math.min(position.x + 10, window.innerWidth - 360);
+  const top = Math.min(position.y + 10, window.innerHeight - 380);
 
   return (
     <div className="hover-popup visible" style={{ left, top }}>
       <div className="header">
-        <span style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{text}</span>
+        <span className="popup-term">{shortTerm}</span>
         <div style={{ display: 'flex', gap: 4 }}>
           <Tag color="blue" style={{ cursor: 'pointer', fontSize: 11, margin: 0 }} onClick={handleAddToDict}>
             <BookOutlined /> 词典
@@ -91,7 +108,13 @@ export default function FloatingPopup({ text, position, onClose }: FloatingPopup
         </div>
       </div>
       <div className="body">
-        {loading ? <Spin size="small" /> : <span style={{ whiteSpace: 'pre-wrap' }}>{content}</span>}
+        {loading ? <Spin size="small" /> : (
+          <div className="popup-markdown">
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>
+              {content}
+            </ReactMarkdown>
+          </div>
+        )}
       </div>
       <div className="ask-input">
         <Input size="small" placeholder="继续追问..." value={followUp}

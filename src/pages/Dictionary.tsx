@@ -101,7 +101,7 @@ export default function Dictionary() {
       ) : (
         <Row gutter={[12, 12]}>
           {filtered.map((entry) => (
-            <Col key={entry.id} span={12}>
+            <Col key={entry.id} span={8}>
               <Card size="small" hoverable style={{ cursor: 'pointer' }}
                 onClick={() => { setEditingEntry({ ...entry }); setEditModalOpen(true); }}
                 actions={[
@@ -114,7 +114,7 @@ export default function Dictionary() {
                   <Text strong style={{ fontSize: 15 }}>{entry.term}</Text>
                   <Tag color="blue">{entry.course}</Tag>
                 </div>
-                <Text type="secondary" style={{ fontSize: 13, display: 'block', marginBottom: 4, lineHeight: 1.6 }} ellipsis={{ rows: 2 }}>
+                <Text type="secondary" style={{ fontSize: 13, display: 'block', marginBottom: 4, lineHeight: 1.6 }} ellipsis>
                   {entry.definition}
                 </Text>
                 <div style={{ fontSize: 12, color: '#999' }}>

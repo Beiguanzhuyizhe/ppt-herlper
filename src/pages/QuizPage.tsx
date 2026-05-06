@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import { Card, Button, Typography, Space, Alert, Progress, Empty, Tag, message, Radio, Spin, Tooltip } from 'antd';
-import { ReloadOutlined, TrophyOutlined, CheckCircleFilled, CloseCircleFilled } from '@ant-design/icons';
+import { Card, Button, Typography, Space, Alert, Progress, Empty, Tag, message, Radio, Spin, Tooltip, Tabs } from 'antd';
+import { ReloadOutlined, TrophyOutlined, CheckCircleFilled, CloseCircleFilled, HistoryOutlined } from '@ant-design/icons';
 import { useStore, QuizRecord } from '../store/useStore';
 import { generateQuiz } from '../services/api';
 import dayjs from 'dayjs';
@@ -35,6 +35,9 @@ export default function QuizPage() {
   const todayCorrect = quizHistory.filter((q) => q.date === dayjs().format('YYYY-MM-DD') && q.userAnswer === q.correctAnswer).length;
   const todayTotal = quizHistory.filter((q) => q.date === dayjs().format('YYYY-MM-DD') && q.userAnswer !== null).length;
 
+  // Collect wrong answers for review
+  const wrongAnswers = quizHistory.filter((q) => q.userAnswer !== null && q.userAnswer !== q.correctAnswer);
+
   const startQuiz = useCallback(async () => {
     if (!apiKey) { message.warning('请先在设置中配置 API Key'); return; }
     if (dictionary.length === 0) { message.warning('词典为空，请先添加词条'); return; }
@@ -47,7 +50,6 @@ export default function QuizPage() {
 
     // Generate 5 questions
     for (let i = 0; i < 5; i++) {
-      // Pick random terms
       const shuffled = [...terms].sort(() => Math.random() - 0.5).slice(0, 4);
       try {
         const result = await generateQuiz(shuffled, apiKey, apiProvider, modelName, apiBaseUrl || undefined);
@@ -57,7 +59,6 @@ export default function QuizPage() {
       } catch {
         // Skip failed generation
       }
-      // Small delay to avoid rate limiting
       await new Promise((r) => setTimeout(r, 300));
     }
 
@@ -172,8 +173,18 @@ export default function QuizPage() {
                         quiz.answered && j === quiz.selectedIndex && j !== quiz.correctIndex ? '#fff2f0' : 'white',
                       borderColor: quiz.answered && j === quiz.correctIndex ? '#52c41a' :
                         quiz.answered && j === quiz.selectedIndex && j !== quiz.correctIndex ? '#ff4d4f' : '#d9d9d9',
+                      overflow: 'hidden',
                     }}>
-                      {opt}
+                      <span style={{
+                        display: 'inline-block',
+                        maxWidth: 520,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        verticalAlign: 'middle',
+                      }}>
+                        {opt}
+                      </span>
                     </Radio>
                   ))}
                 </Space>
@@ -197,6 +208,31 @@ export default function QuizPage() {
             </Card>
           )}
         </>
+      )}
+
+      {/* Error review tab */}
+      {wrongAnswers.length > 0 && (
+        <Card size="small" style={{ marginTop: 20 }} title={
+          <Space><HistoryOutlined /><span>错题回顾 ({wrongAnswers.length})</span></Space>
+        }>
+          {wrongAnswers.slice(-10).reverse().map((record, i) => (
+            <div key={i} style={{
+              padding: '8px 0',
+              borderBottom: i < Math.min(wrongAnswers.length, 10) - 1 ? '1px solid #f0f0f0' : 'none',
+            }}>
+              <Text style={{ fontSize: 13, fontWeight: 500, display: 'block', marginBottom: 4 }}>{record.question}</Text>
+              <Space size={12}>
+                <Text style={{ fontSize: 12, color: '#ff4d4f' }}>
+                  <CloseCircleFilled /> 你的答案：{record.options[record.userAnswer!]}
+                </Text>
+                <Text style={{ fontSize: 12, color: '#52c41a' }}>
+                  <CheckCircleFilled /> 正确答案：{record.options[record.correctAnswer]}
+                </Text>
+              </Space>
+              <Text style={{ fontSize: 11, color: '#bbb', marginLeft: 8 }}>{record.date}</Text>
+            </div>
+          ))}
+        </Card>
       )}
 
       <CatCompanion />

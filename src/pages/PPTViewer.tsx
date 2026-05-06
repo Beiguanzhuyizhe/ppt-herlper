@@ -1,9 +1,12 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
-import { Upload, Button, Card, Typography, Spin, Space, Tag, Input, message, Tooltip, Empty, Alert } from 'antd';
-import { UploadOutlined, LeftOutlined, RightOutlined, BookOutlined, SendOutlined } from '@ant-design/icons';
+import { Upload, Button, Card, Typography, Spin, Space, Tag, Input, message, Tooltip, Empty, Alert, Collapse } from 'antd';
+import { UploadOutlined, LeftOutlined, RightOutlined, BookOutlined, SendOutlined, FileTextOutlined } from '@ant-design/icons';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import PptxViewJS from 'pptxviewjs';
 import { parsePPTX, ParsedSlide } from '../services/pptParser';
 import { explainTerm, askFollowUp } from '../services/api';
-import { useStore, DictEntry } from '../store/useStore';
+import { useStore, DictEntry, LearningSession } from '../store/useStore';
 import dayjs from 'dayjs';
 
 const { Text, Title } = Typography;
@@ -27,6 +30,7 @@ export default function PPTViewer() {
   const addDictEntry = useStore((s) => s.addDictEntry);
   const dictionary = useStore((s) => s.dictionary);
   const addXP = useStore((s) => s.addXP);
+  const addSession = useStore((s) => s.addSession);
   const hoverDelay = useStore((s) => s.hoverDelay);
 
   const [slides, setSlides] = useState<ParsedSlide[]>([]);
@@ -35,28 +39,69 @@ export default function PPTViewer() {
   const [loading, setLoading] = useState(false);
   const [popup, setPopup] = useState<PopupState>({ visible: false, term: '', x: 0, y: 0, loading: false, content: '', history: [] });
   const [followUp, setFollowUp] = useState('');
+  const [canvasReady, setCanvasReady] = useState(false);
+  const [currentFile, setCurrentFile] = useState<File | null>(null);
+
+  const viewerRef = useRef<any>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sessionStartRef = useRef<string | null>(null);
+  const termsLearnedRef = useRef<Set<string>>(new Set());
 
   const hasApiKey = !!apiKey;
 
   const handleFile = useCallback(async (file: File) => {
     setLoading(true);
+    setCanvasReady(false);
+    setCurrentFile(file);
+    termsLearnedRef.current = new Set();
+    sessionStartRef.current = null;
+    setCurrentSlide(0);
+
     try {
+      // Parse text for hover functionality
       const result = await parsePPTX(file);
       setSlides(result.slides);
       setPptTitle(result.title);
-      setCurrentSlide(0);
+
+      // Initialize pptxviewjs for canvas rendering
+      if (!viewerRef.current) {
+        viewerRef.current = new PptxViewJS.PPTXViewer({ debug: false });
+      }
+      await viewerRef.current.loadFile(file);
+      setCanvasReady(true);
+
       message.success(`已加载 ${result.slides.length} 页幻灯片`);
     } catch (e) {
       message.error('PPT 解析失败：' + (e as Error).message);
     }
     setLoading(false);
-    return false;
+  }, []);
+
+  // Render slide to canvas when slide changes or canvas becomes ready
+  useEffect(() => {
+    if (!viewerRef.current || !canvasRef.current || !canvasReady) return;
+    viewerRef.current.renderSlide(currentSlide, canvasRef.current);
+  }, [currentSlide, canvasReady]);
+
+  // Clean up pptxviewjs on unmount
+  useEffect(() => {
+    return () => {
+      if (viewerRef.current) {
+        viewerRef.current.destroy();
+        viewerRef.current = null;
+      }
+    };
   }, []);
 
   const handleWordHover = useCallback((word: string, e: React.MouseEvent) => {
     if (!hasApiKey) return;
     if (hoverTimer.current) clearTimeout(hoverTimer.current);
+
+    // Start session tracking on first hover
+    if (!sessionStartRef.current) {
+      sessionStartRef.current = dayjs().format('YYYY-MM-DD HH:mm:ss');
+    }
 
     // Check dictionary first
     const existing = dictionary.find((d) => d.term.toLowerCase() === word.toLowerCase());
@@ -87,6 +132,10 @@ export default function PPTViewer() {
               { role: 'assistant', content },
             ],
           }));
+
+          // Track unique terms learned
+          termsLearnedRef.current.add(word.toLowerCase());
+
           // Auto-add to dictionary
           if (!dictionary.find((d) => d.term.toLowerCase() === word.toLowerCase())) {
             const entry: DictEntry = {
@@ -132,11 +181,42 @@ export default function PPTViewer() {
     }
   }, [followUp, popup, apiKey, apiProvider, modelName, apiBaseUrl]);
 
-  // Close popup on scroll
+  // Save learning session when user navigates away or switches slides
+  const saveSession = useCallback(() => {
+    if (!sessionStartRef.current || termsLearnedRef.current.size === 0) return;
+    const start = dayjs(sessionStartRef.current);
+    const end = dayjs();
+    const durationMinutes = Math.max(1, Math.round(end.diff(start, 'minute')));
+    const session: LearningSession = {
+      date: dayjs().format('YYYY-MM-DD'),
+      startTime: sessionStartRef.current,
+      endTime: end.format('YYYY-MM-DD HH:mm:ss'),
+      durationMinutes,
+      termsLearned: termsLearnedRef.current.size,
+      quizzesTaken: 0,
+      quizzesCorrect: 0,
+      course: pptTitle || '未分类',
+    };
+    addSession(session);
+    sessionStartRef.current = null;
+  }, [addSession, pptTitle]);
+
+  // Record session when changing slides or unmounting
+  const handleSlideChange = useCallback((newIdx: number) => {
+    saveSession();
+    setCurrentSlide(newIdx);
+  }, [saveSession]);
+
+  // Close popup when clicking elsewhere
   useEffect(() => {
-    const close = () => setPopup((p) => ({ ...p, visible: false }));
-    window.addEventListener('scroll', close, true);
-    return () => window.removeEventListener('scroll', close, true);
+    const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (!target.closest('.hover-popup')) {
+        setPopup((p) => ({ ...p, visible: false }));
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
   if (!hasApiKey) {
@@ -153,6 +233,14 @@ export default function PPTViewer() {
       </div>
     );
   }
+
+  // Collect unique important words from current slide for hover tags
+  const slideWords = slides[currentSlide]?.elements
+    .flatMap(el => el.text.split(/[\s,，。；;：:、！!?？()（）\[\]【】]+/))
+    .map(w => w.replace(/^[^a-zA-Z一-鿿0-9]+|[^a-zA-Z一-鿿0-9]+$/g, ''))
+    .filter(w => w.length >= 2)
+    .filter((w, i, arr) => arr.indexOf(w) === i)
+    .slice(0, 40) || [];
 
   return (
     <div className="ppt-viewer">
@@ -172,70 +260,106 @@ export default function PPTViewer() {
               <Text type="secondary">第 {currentSlide + 1} / {slides.length} 页</Text>
             </div>
             <Space>
-              <Button icon={<LeftOutlined />} onClick={() => setCurrentSlide(Math.max(0, currentSlide - 1))} disabled={currentSlide === 0}>上一页</Button>
-              <Button icon={<RightOutlined />} onClick={() => setCurrentSlide(Math.min(slides.length - 1, currentSlide + 1))} disabled={currentSlide === slides.length - 1}>下一页</Button>
-              <Button icon={<UploadOutlined />} onClick={() => { setSlides([]); setPptTitle(''); }}>更换PPT</Button>
+              <Button icon={<LeftOutlined />} onClick={() => handleSlideChange(Math.max(0, currentSlide - 1))} disabled={currentSlide === 0}>上一页</Button>
+              <Button icon={<RightOutlined />} onClick={() => handleSlideChange(Math.min(slides.length - 1, currentSlide + 1))} disabled={currentSlide === slides.length - 1}>下一页</Button>
+              <Button icon={<UploadOutlined />} onClick={() => {
+                saveSession();
+                setSlides([]);
+                setPptTitle('');
+                setCanvasReady(false);
+                if (viewerRef.current) { viewerRef.current.destroy(); viewerRef.current = null; }
+              }}>更换PPT</Button>
             </Space>
           </div>
 
-          <Card className="ppt-slide" loading={loading}>
-            <div style={{ fontSize: 14, lineHeight: 1.8, whiteSpace: 'pre-wrap' }}>
-              {slides[currentSlide]?.elements.map((el, i) => (
-                <span key={i}>
-                  {el.text.split(/(\s+)/).map((word, j) => {
-                    // Only make long words hoverable
-                    const clean = word.replace(/[^a-zA-Z一-鿿0-9]/g, '');
-                    if (clean.length >= 2) {
-                      return (
-                        <span key={j} className="ppt-word"
-                          onMouseEnter={(e) => handleWordHover(clean, e)}
+          {/* pptxviewjs Canvas — preserves original PPT formatting */}
+          <Card className="ppt-slide" loading={loading} style={{ overflow: 'auto', textAlign: 'center', padding: canvasReady ? 0 : 24 }}>
+            {canvasReady ? (
+              <canvas ref={canvasRef} style={{ maxWidth: '100%', maxHeight: '65vh', display: 'inline-block' }} />
+            ) : (
+              <Spin />
+            )}
+          </Card>
+
+          {/* Interactive word tags for hover-to-explain */}
+          <Collapse
+            ghost
+            defaultActiveKey={['text']}
+            style={{ marginTop: 12 }}
+            items={[{
+              key: 'text',
+              label: (
+                <Space size={4}>
+                  <FileTextOutlined />
+                  <Text type="secondary" style={{ fontSize: 13 }}>悬停查看解释（延迟 {hoverDelay}ms）</Text>
+                </Space>
+              ),
+              children: (
+                <Card size="small" style={{ background: '#fafafa' }}>
+                  {slideWords.length > 0 ? (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                      {slideWords.map((word, i) => (
+                        <Tag
+                          key={i}
+                          className="ppt-word"
+                          style={{ cursor: 'pointer', fontSize: 13, padding: '2px 8px', margin: 0 }}
+                          onMouseEnter={(e) => handleWordHover(word, e)}
                           onMouseLeave={() => { if (hoverTimer.current) clearTimeout(hoverTimer.current); }}
                         >
                           {word}
-                        </span>
-                      );
-                    }
-                    return <span key={j}>{word}</span>;
-                  })}
-                  <br />
-                </span>
-              ))}
-            </div>
-          </Card>
-
-          <div style={{ textAlign: 'center', marginTop: 16 }}>
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              悬停在任意词语上查看解释（延迟 {hoverDelay}ms）
-            </Text>
-          </div>
+                        </Tag>
+                      ))}
+                    </div>
+                  ) : (
+                    <Text type="secondary" style={{ fontSize: 12 }}>本页未检测到可悬停的词语</Text>
+                  )}
+                </Card>
+              ),
+            }]}
+          />
         </>
       )}
 
-      {/* Floating Popup */}
+      {/* Floating Popup with Markdown rendering */}
       {popup.visible && (
-        <div className="hover-popup visible" style={{ left: Math.min(popup.x + 10, window.innerWidth - 330), top: Math.min(popup.y + 10, window.innerHeight - 350) }}>
+        <div className="hover-popup visible" style={{
+          left: Math.min(popup.x + 10, window.innerWidth - 360),
+          top: Math.min(popup.y + 10, window.innerHeight - 380),
+        }}>
           <div className="header">
-            <span>{popup.term}</span>
-            <Tag color="blue" style={{ cursor: 'pointer', fontSize: 11 }}
-              onClick={() => {
-                if (!dictionary.find((d) => d.term === popup.term)) {
-                  const entry: DictEntry = {
-                    id: Date.now().toString(), term: popup.term, definition: popup.content,
-                    context: slides[currentSlide]?.plainText || '', course: pptTitle || '未分类',
-                    createdAt: dayjs().format('YYYY-MM-DD HH:mm'), timesReviewed: 1, quizCorrect: 0, quizWrong: 0,
-                  };
-                  addDictEntry(entry);
-                  message.success('已加入词典');
-                } else {
-                  message.info('已在词典中');
-                }
-              }}
-            >
-              加入词典
-            </Tag>
+            <span className="popup-term">{popup.term}</span>
+            <div style={{ display: 'flex', gap: 4 }}>
+              <Tag color="blue" style={{ cursor: 'pointer', fontSize: 11, margin: 0 }}
+                onClick={() => {
+                  if (!dictionary.find((d) => d.term === popup.term)) {
+                    const entry: DictEntry = {
+                      id: Date.now().toString(), term: popup.term, definition: popup.content,
+                      context: slides[currentSlide]?.plainText || '', course: pptTitle || '未分类',
+                      createdAt: dayjs().format('YYYY-MM-DD HH:mm'), timesReviewed: 1, quizCorrect: 0, quizWrong: 0,
+                    };
+                    addDictEntry(entry);
+                    termsLearnedRef.current.add(popup.term.toLowerCase());
+                    addXP(10);
+                    message.success('已加入词典');
+                  } else {
+                    message.info('已在词典中');
+                  }
+                }}
+              >
+                <BookOutlined /> 词典
+              </Tag>
+            </div>
           </div>
           <div className="body">
-            {popup.loading ? <Spin size="small" /> : <Text style={{ whiteSpace: 'pre-wrap', fontSize: 13 }}>{popup.content}</Text>}
+            {popup.loading ? (
+              <Spin size="small" />
+            ) : (
+              <div className="popup-markdown">
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                  {popup.content}
+                </ReactMarkdown>
+              </div>
+            )}
           </div>
           <div className="ask-input">
             <Input size="small" placeholder="继续追问..." value={followUp}
