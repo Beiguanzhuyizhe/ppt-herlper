@@ -1,6 +1,6 @@
 {
   "name": "ppt-helper",
-  "version": "1.0.0",
+  "version": "1.3.0",
   "author": "Chen Mohan",
   "description": "PPT课堂助手 — 悬停释义、词典管理、学习总结",
   "main": "electron/main.js",

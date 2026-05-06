@@ -127,11 +127,11 @@ export default function Dashboard() {
                 size="small"
                 dataSource={recentQuiz}
                 renderItem={(item) => (
-                  <List.Item>
-                    <div style={{ flex: 1 }}>
+                  <List.Item style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <div style={{ flex: '1 1 0', minWidth: 0, overflow: 'hidden' }}>
                       <Text style={{ fontSize: 13 }} ellipsis>{item.question}</Text>
                     </div>
-                    <Tag color={item.userAnswer === item.correctAnswer ? 'success' : 'error'} style={{ marginLeft: 8 }}>
+                    <Tag color={item.userAnswer === item.correctAnswer ? 'success' : 'error'} style={{ flexShrink: 0 }}>
                       {item.userAnswer === item.correctAnswer ? '正确' : '错误'}
                     </Tag>
                   </List.Item>

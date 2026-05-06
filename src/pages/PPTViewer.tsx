@@ -47,6 +47,7 @@ export default function PPTViewer() {
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sessionStartRef = useRef<string | null>(null);
   const termsLearnedRef = useRef<Set<string>>(new Set());
+  const saveSessionRef = useRef<() => void>(() => {});
 
   const hasApiKey = !!apiKey;
 
@@ -68,7 +69,8 @@ export default function PPTViewer() {
       if (!viewerRef.current) {
         viewerRef.current = new PptxViewJS.PPTXViewer({ debug: false });
       }
-      await viewerRef.current.loadFile(file);
+      const buffer = await file.arrayBuffer();
+      await viewerRef.current.loadFile(buffer);
       setCanvasReady(true);
 
       message.success(`已加载 ${result.slides.length} 页幻灯片`);
@@ -84,9 +86,10 @@ export default function PPTViewer() {
     viewerRef.current.renderSlide(currentSlide, canvasRef.current);
   }, [currentSlide, canvasReady]);
 
-  // Clean up pptxviewjs on unmount
+  // Clean up pptxviewjs on unmount and save learning session
   useEffect(() => {
     return () => {
+      saveSessionRef.current();
       if (viewerRef.current) {
         viewerRef.current.destroy();
         viewerRef.current = null;
@@ -200,6 +203,7 @@ export default function PPTViewer() {
     addSession(session);
     sessionStartRef.current = null;
   }, [addSession, pptTitle]);
+  saveSessionRef.current = saveSession;
 
   // Record session when changing slides or unmounting
   const handleSlideChange = useCallback((newIdx: number) => {
@@ -207,11 +211,12 @@ export default function PPTViewer() {
     setCurrentSlide(newIdx);
   }, [saveSession]);
 
-  // Close popup when clicking elsewhere
+  // Close popup when clicking elsewhere — use composedPath for scrollbar safety
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      if (!target.closest('.hover-popup')) {
+      const path = e.composedPath();
+      const isInsidePopup = path.some((el) => el instanceof Element && el.closest('.hover-popup'));
+      if (!isInsidePopup) {
         setPopup((p) => ({ ...p, visible: false }));
       }
     };

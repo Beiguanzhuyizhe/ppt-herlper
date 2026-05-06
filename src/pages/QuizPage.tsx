@@ -210,28 +210,62 @@ export default function QuizPage() {
         </>
       )}
 
-      {/* Error review tab */}
+      {/* Error notebook: correct and wrong answers in separate tabs */}
       {wrongAnswers.length > 0 && (
         <Card size="small" style={{ marginTop: 20 }} title={
-          <Space><HistoryOutlined /><span>错题回顾 ({wrongAnswers.length})</span></Space>
+          <Space><HistoryOutlined /><span>错题本</span></Space>
         }>
-          {wrongAnswers.slice(-10).reverse().map((record, i) => (
-            <div key={i} style={{
-              padding: '8px 0',
-              borderBottom: i < Math.min(wrongAnswers.length, 10) - 1 ? '1px solid #f0f0f0' : 'none',
-            }}>
-              <Text style={{ fontSize: 13, fontWeight: 500, display: 'block', marginBottom: 4 }}>{record.question}</Text>
-              <Space size={12}>
-                <Text style={{ fontSize: 12, color: '#ff4d4f' }}>
-                  <CloseCircleFilled /> 你的答案：{record.options[record.userAnswer!]}
-                </Text>
-                <Text style={{ fontSize: 12, color: '#52c41a' }}>
-                  <CheckCircleFilled /> 正确答案：{record.options[record.correctAnswer]}
-                </Text>
-              </Space>
-              <Text style={{ fontSize: 11, color: '#bbb', marginLeft: 8 }}>{record.date}</Text>
-            </div>
-          ))}
+          <Tabs
+            items={[
+              {
+                key: 'wrong',
+                label: <span>做错 ({wrongAnswers.length})</span>,
+                children: (
+                  <div style={{ maxHeight: 300, overflowY: 'auto' }}>
+                    {wrongAnswers.slice().reverse().map((record, i) => (
+                      <div key={i} style={{
+                        padding: '8px 0',
+                        borderBottom: i < wrongAnswers.length - 1 ? '1px solid #f0f0f0' : 'none',
+                      }}>
+                        <Text style={{ fontSize: 13, fontWeight: 500, display: 'block', marginBottom: 4 }}>{record.question}</Text>
+                        <Space size={12} wrap>
+                          <Text style={{ fontSize: 12, color: '#ff4d4f' }}>
+                            <CloseCircleFilled /> 你的答案：{record.options[record.userAnswer!]}
+                          </Text>
+                          <Text style={{ fontSize: 12, color: '#52c41a' }}>
+                            <CheckCircleFilled /> 正确答案：{record.options[record.correctAnswer]}
+                          </Text>
+                          <Text style={{ fontSize: 11, color: '#bbb' }}>{record.date}</Text>
+                        </Space>
+                      </div>
+                    ))}
+                  </div>
+                ),
+              },
+              {
+                key: 'correct',
+                label: <span>做对 ({quizHistory.filter(q => q.userAnswer !== null && q.userAnswer === q.correctAnswer).length})</span>,
+                children: (
+                  <div style={{ maxHeight: 300, overflowY: 'auto' }}>
+                    {quizHistory.filter(q => q.userAnswer !== null && q.userAnswer === q.correctAnswer).slice().reverse().map((record, i) => (
+                      <div key={i} style={{
+                        padding: '8px 0',
+                        borderBottom: i < quizHistory.filter(q => q.userAnswer !== null && q.userAnswer === q.correctAnswer).length - 1 ? '1px solid #f0f0f0' : 'none',
+                      }}>
+                        <Text style={{ fontSize: 13, fontWeight: 500, display: 'block', marginBottom: 4 }}>{record.question}</Text>
+                        <Space size={12} wrap>
+                          <Text style={{ fontSize: 12, color: '#52c41a' }}>
+                            <CheckCircleFilled /> {record.options[record.correctAnswer]}
+                          </Text>
+                          <Text style={{ fontSize: 11, color: '#bbb' }}>{record.date}</Text>
+                        </Space>
+                      </div>
+                    ))}
+                  </div>
+                ),
+              },
+            ]}
+          />
         </Card>
       )}
 

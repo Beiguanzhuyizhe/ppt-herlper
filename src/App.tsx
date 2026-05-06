@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BookOutlined, FilePptOutlined, DashboardOutlined, SettingOutlined, QuestionCircleOutlined, MenuFoldOutlined, MenuUnfoldOutlined } from '@ant-design/icons';
 import { message } from 'antd';
 import { useStore } from './store/useStore';
@@ -29,6 +29,7 @@ export default function App() {
   const sidebarCollapsed = useStore((s) => s.sidebarCollapsed);
   const setSidebarCollapsed = useStore((s) => s.setSidebarCollapsed);
   const clipboardMode = useStore((s) => s.clipboardMode);
+  const ocrMode = useStore((s) => s.ocrMode);
 
   const [clipPopup, setClipPopup] = useState<ClipPopup | null>(null);
 
@@ -52,6 +53,28 @@ export default function App() {
       });
       return cleanup;
     }
+  }, []);
+
+  // OCR mode: start/stop main-process OCR loop
+  useEffect(() => {
+    if (!window.electronAPI) return;
+
+    if (ocrMode) {
+      window.electronAPI.startOcr().catch(() => {});
+    } else {
+      window.electronAPI.stopOcr().catch(() => {});
+    }
+  }, [ocrMode]);
+
+  // Listen for OCR word detection
+  useEffect(() => {
+    if (!window.electronAPI?.onOcrWord) return;
+    const cleanup = window.electronAPI.onOcrWord((data) => {
+      if (data.text && data.text.trim().length >= 2) {
+        setClipPopup({ text: data.text.trim(), position: data.position });
+      }
+    });
+    return cleanup;
   }, []);
 
   const renderPage = () => {

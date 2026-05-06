@@ -7,6 +7,19 @@ import { explainTerm, askFollowUp } from '../services/api';
 import { useStore, DictEntry } from '../store/useStore';
 import dayjs from 'dayjs';
 
+/** Convert basic markdown to HTML for the system popup */
+function markdownToHtml(text: string): string {
+  if (!text) return '';
+  return text
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/```(\w*)\n?([\s\S]*?)```/g, '<pre><code>$2</code></pre>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+    .replace(/~~([^~]+)~~/g, '<s>$1</s>')
+    .replace(/\n/g, '<br>');
+}
+
 interface FloatingPopupProps {
   text: string;
   position: { x: number; y: number };
@@ -50,6 +63,14 @@ export default function FloatingPopup({ text, position, onClose }: FloatingPopup
         setContent(result);
         setHistory([{ role: 'assistant', content: result }]);
         setLoading(false);
+
+        // Also show a system-level always-on-top popup
+        try {
+          const html = markdownToHtml(result);
+          if (window.electronAPI?.showSystemPopup) {
+            window.electronAPI.showSystemPopup({ term: shortTerm, contentHtml: html });
+          }
+        } catch { /* popup is best-effort */ }
       })
       .catch((err) => {
         setContent('获取解释失败：' + err.message);

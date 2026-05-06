@@ -13,6 +13,16 @@ declare global {
       showPopup: (data: { text: string; position?: { x: number; y: number } }) => Promise<boolean>;
       onClipboardText: (callback: (data: { text: string; position: { x: number; y: number } }) => void) => () => void;
       onHoverModeChanged: (callback: (active: boolean) => void) => () => void;
+      showSystemPopup: (data: { term: string; contentHtml: string }) => Promise<boolean>;
+      takeScreenshot: () => Promise<{
+        dataUrl?: string;
+        displayBounds?: { x: number; y: number; width: number; height: number };
+        cursorPos?: { x: number; y: number };
+        error?: string;
+      }>;
+      startOcr: () => Promise<boolean>;
+      stopOcr: () => Promise<boolean>;
+      onOcrWord: (callback: (data: { text: string; position: { x: number; y: number } }) => void) => () => void;
     };
   }
 }
