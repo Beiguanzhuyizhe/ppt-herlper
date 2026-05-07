@@ -46,6 +46,7 @@ export default function FloatingPopup({ text, position, onClose }: FloatingPopup
   const personality = useStore((s) => s.personality);
   const addDictEntry = useStore((s) => s.addDictEntry);
   const addXP = useStore((s) => s.addXP);
+  const addSession = useStore((s) => s.addSession);
   const dictionary = useStore((s) => s.dictionary);
 
   const [loading, setLoading] = useState(true);
@@ -55,6 +56,29 @@ export default function FloatingPopup({ text, position, onClose }: FloatingPopup
   const [followUpLoading, setFollowUpLoading] = useState(false);
 
   const shortTerm = extractTerm(text);
+  const popupStartRef = useRef(Date.now());
+  const addedToDictRef = useRef(false);
+
+  // Record learning session when popup closes (via cleanup on unmount)
+  useEffect(() => {
+    const startTime = popupStartRef.current;
+    return () => {
+      const elapsedMs = Date.now() - startTime;
+      if (elapsedMs >= 3000) {
+        const durationMinutes = Math.max(1, Math.round(elapsedMs / 60000));
+        addSession({
+          date: dayjs().format('YYYY-MM-DD'),
+          startTime: dayjs(startTime).format('HH:mm'),
+          endTime: dayjs().format('HH:mm'),
+          durationMinutes,
+          termsLearned: addedToDictRef.current ? 1 : 0,
+          quizzesTaken: 0,
+          quizzesCorrect: 0,
+          course: '剪贴板',
+        });
+      }
+    };
+  }, [addSession]);
 
   useEffect(() => {
     const context = '';
@@ -97,6 +121,7 @@ export default function FloatingPopup({ text, position, onClose }: FloatingPopup
     };
     addDictEntry(entry);
     addXP(10);
+    addedToDictRef.current = true;
     message.success('已加入词典');
   };
 

@@ -14,6 +14,7 @@ export default function Dictionary() {
   const removeDictEntry = useStore((s) => s.removeDictEntry);
   const updateDictEntry = useStore((s) => s.updateDictEntry);
   const addCourse = useStore((s) => s.addCourse);
+  const addXP = useStore((s) => s.addXP);
 
   const [search, setSearch] = useState('');
   const [courseFilter, setCourseFilter] = useState<string>('');
@@ -48,6 +49,7 @@ export default function Dictionary() {
       quizWrong: 0,
     };
     addDictEntry(entry);
+    addXP(10);
     if (newCourse.trim()) addCourse(newCourse.trim());
     setNewTerm('');
     setNewDef('');

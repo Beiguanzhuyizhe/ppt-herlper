@@ -40,6 +40,7 @@ export default function PPTViewer() {
   const [popup, setPopup] = useState<PopupState>({ visible: false, term: '', x: 0, y: 0, loading: false, content: '', history: [] });
   const [followUp, setFollowUp] = useState('');
   const [canvasReady, setCanvasReady] = useState(false);
+  const [renderStatus, setRenderStatus] = useState<'idle' | 'ok' | 'error'>('idle');
   const [currentFile, setCurrentFile] = useState<File | null>(null);
 
   const viewerRef = useRef<any>(null);
@@ -54,18 +55,19 @@ export default function PPTViewer() {
   const handleFile = useCallback(async (file: File) => {
     setLoading(true);
     setCanvasReady(false);
+    setRenderStatus('idle');
     setCurrentFile(file);
     termsLearnedRef.current = new Set();
     sessionStartRef.current = null;
     setCurrentSlide(0);
 
     try {
-      // Parse text for hover functionality
+      // Step 1: Parse text for hover functionality
       const result = await parsePPTX(file);
       setSlides(result.slides);
       setPptTitle(result.title);
 
-      // Initialize pptxviewjs for canvas rendering
+      // Step 2: Initialize pptxviewjs for canvas rendering
       if (!viewerRef.current) {
         viewerRef.current = new PptxViewJS.PPTXViewer({ debug: false });
       }
@@ -73,9 +75,26 @@ export default function PPTViewer() {
       await viewerRef.current.loadFile(buffer);
       setCanvasReady(true);
 
+      // Step 3: Verify canvas renders successfully
+      setTimeout(() => {
+        const canvas = canvasRef.current;
+        if (canvas) {
+          try {
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+              const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+              const hasContent = imageData.data.some(v => v !== 0);
+              setRenderStatus(hasContent ? 'ok' : 'error');
+            }
+          } catch { setRenderStatus('error'); }
+        }
+      }, 500);
+
       message.success(`已加载 ${result.slides.length} 页幻灯片`);
     } catch (e) {
-      message.error('PPT 解析失败：' + (e as Error).message);
+      const errMsg = (e as Error).message;
+      message.error('PPT 解析失败：' + errMsg);
+      setRenderStatus('error');
     }
     setLoading(false);
   }, []);
@@ -262,7 +281,11 @@ export default function PPTViewer() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
             <div>
               <Title level={4} style={{ margin: 0 }}>{pptTitle || 'PPT 阅读'}</Title>
-              <Text type="secondary">第 {currentSlide + 1} / {slides.length} 页</Text>
+              <Space size={8}>
+                <Text type="secondary">第 {currentSlide + 1} / {slides.length} 页</Text>
+                {renderStatus === 'ok' && <Tag color="success" style={{ fontSize: 11, margin: 0 }}>渲染正常</Tag>}
+                {renderStatus === 'error' && <Tag color="error" style={{ fontSize: 11, margin: 0 }}>渲染异常</Tag>}
+              </Space>
             </div>
             <Space>
               <Button icon={<LeftOutlined />} onClick={() => handleSlideChange(Math.max(0, currentSlide - 1))} disabled={currentSlide === 0}>上一页</Button>

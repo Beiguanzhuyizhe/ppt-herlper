@@ -70,7 +70,10 @@ function extractTextElements(slideXml: string): SlideTextElement[] {
 }
 
 export async function parsePPTX(file: File | ArrayBuffer): Promise<ParsedPPT> {
-  const zip = await JSZip.loadAsync(file);
+  // Convert File to ArrayBuffer first to avoid JSZip's FileReader path,
+  // which can fail in Electron when pptxviewjs shadows the global FileReader.
+  const data = file instanceof File ? await file.arrayBuffer() : file;
+  const zip = await JSZip.loadAsync(data);
 
   // Get slide ordering
   let slideOrder: number[] = [];

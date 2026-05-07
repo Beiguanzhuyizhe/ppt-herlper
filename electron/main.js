@@ -19,27 +19,6 @@ function getOcrModule() {
   return ocrModule;
 }
 
-// Convert basic markdown to HTML for system popup
-function markdownToHtml(text) {
-  if (!text) return '';
-  let html = text
-    // Escape HTML
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    // Code blocks
-    .replace(/```(\w*)\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>')
-    // Inline code
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
-    // Bold
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    // Italic
-    .replace(/\*([^*]+)\*/g, '<em>$1</em>')
-    // Strikethrough
-    .replace(/~~([^~]+)~~/g, '<s>$1</s>')
-    // Line breaks
-    .replace(/\n/g, '<br>');
-  return html;
-}
-
 function createMainWindow() {
   mainWindow = new BrowserWindow({
     width: 1200,
@@ -129,19 +108,20 @@ function createPopupWindow(explanation, position) {
   }, 8000);
 }
 
-// Create an always-on-top system popup window for clipboard explanations
+// Create an always-on-top system popup for clipboard explanations
 function createSystemPopup(term, contentHtml) {
   if (systemPopupWindow && !systemPopupWindow.isDestroyed()) {
     systemPopupWindow.close();
   }
 
   const cursorPos = screen.getCursorScreenPoint();
+  const popupPath = path.join(__dirname, 'popup.html');
 
   systemPopupWindow = new BrowserWindow({
-    width: 360,
-    height: 250,
-    x: Math.min(cursorPos.x + 20, screen.getPrimaryDisplay().workAreaSize.width - 380),
-    y: Math.min(cursorPos.y + 10, screen.getPrimaryDisplay().workAreaSize.height - 280),
+    width: 380,
+    height: 300,
+    x: Math.min(cursorPos.x + 20, screen.getPrimaryDisplay().workAreaSize.width - 400),
+    y: Math.min(cursorPos.y + 10, screen.getPrimaryDisplay().workAreaSize.height - 330),
     frame: false,
     transparent: false,
     alwaysOnTop: true,
@@ -151,54 +131,23 @@ function createSystemPopup(term, contentHtml) {
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
+      sandbox: true,
     },
   });
 
-  const html = `data:text/html;charset=utf-8,
-<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8">
-<style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { font-family: -apple-system, "Microsoft YaHei", "PingFang SC", sans-serif; background: transparent; }
-  .popup { padding: 14px 16px; border-radius: 10px; background: #fff; box-shadow: 0 8px 32px rgba(0,0,0,0.18); border: 1px solid #e8e8e8; margin: 4px; }
-  .term { font-size: 14px; font-weight: 600; color: #1677ff; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid #f0f0f0; }
-  .content { font-size: 13px; color: #333; line-height: 1.7; max-height: 160px; overflow-y: auto; }
-  .content strong { font-weight: 600; color: #1f1f1f; }
-  .content em { font-style: italic; }
-  .content code { background: #f5f5f5; padding: 1px 5px; border-radius: 3px; font-size: 12px; color: #d63384; font-family: 'Consolas', monospace; }
-  .content pre { background: #f5f5f5; padding: 8px; border-radius: 4px; overflow-x: auto; margin: 6px 0; font-size: 12px; }
-  .content pre code { background: none; padding: 0; color: inherit; }
-  .close-btn { position: absolute; top: 8px; right: 10px; cursor: pointer; color: #bbb; font-size: 14px; line-height: 1; }
-  .close-btn:hover { color: #666; }
-  ::-webkit-scrollbar { width: 4px; }
-  ::-webkit-scrollbar-thumb { background: #d9d9d9; border-radius: 2px; }
-</style>
-</head>
-<body>
-<div class="popup">
-  <span class="close-btn" onclick="window.close()">✕</span>
-  <div class="term">${escapeHtml(term)}</div>
-  <div class="content">${contentHtml}</div>
-</div>
-<script>
-  // Auto close after 12 seconds
-  setTimeout(() => window.close(), 12000);
-  // Click outside the popup closes it
-  document.addEventListener('mousedown', (e) => {
-    if (!e.target.closest('.popup')) window.close();
+  systemPopupWindow.loadFile(popupPath);
+
+  systemPopupWindow.webContents.on('did-finish-load', () => {
+    if (!systemPopupWindow || systemPopupWindow.isDestroyed()) return;
+    // Inject content via executeJavaScript — more reliable than data: URLs
+    const safeTerm = JSON.stringify(term);
+    const safeHtml = JSON.stringify(contentHtml);
+    systemPopupWindow.webContents.executeJavaScript(
+      `window.setPopupData(${safeTerm}, ${safeHtml});`
+    ).catch(() => {});
+    systemPopupWindow.show();
+    systemPopupWindow.focus();
   });
-</script>
-</body>
-</html>`;
-
-  systemPopupWindow.loadURL(html);
-  systemPopupWindow.show();
-}
-
-function escapeHtml(text) {
-  return (text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 function createTray() {

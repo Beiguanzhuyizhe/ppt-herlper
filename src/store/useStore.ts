@@ -168,8 +168,13 @@ export const useStore = create<AppState>()(
         const today = dayjs().format('YYYY-MM-DD');
         const todaySessions = get().sessions.filter((s) => s.date === today);
         const todayQuiz = get().quizHistory.filter((q) => q.date === today);
+        // Count dictionary entries added today (covers PPT, clipboard, OCR, manual)
+        const todayDictCount = get().dictionary.filter((d) =>
+          d.createdAt.startsWith(today)
+        ).length;
         return {
-          termsLearned: todaySessions.reduce((a, s) => a + s.termsLearned, 0),
+          // Use dict count as authoritative — ALL learning paths add to dictionary
+          termsLearned: todayDictCount,
           quizzesCorrect: todayQuiz.filter((q) => q.userAnswer === q.correctAnswer).length,
           quizzesTotal: todayQuiz.filter((q) => q.userAnswer !== null).length,
           duration: todaySessions.reduce((a, s) => a + s.durationMinutes, 0),
