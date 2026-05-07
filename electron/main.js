@@ -36,6 +36,8 @@ function createMainWindow() {
     show: false,
   });
 
+  mainWindow.on('ready-to-show', () => mainWindow.show());
+
   if (isDev) {
     mainWindow.loadURL('http://localhost:5173');
     mainWindow.webContents.openDevTools({ mode: 'detach' });
