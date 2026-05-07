@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { Upload, Button, Card, Typography, Spin, Space, Tag, Input, message, Tooltip, Empty, Alert, Collapse } from 'antd';
 import { UploadOutlined, LeftOutlined, RightOutlined, BookOutlined, SendOutlined, FileTextOutlined } from '@ant-design/icons';
 import ReactMarkdown from 'react-markdown';
@@ -42,15 +42,38 @@ export default function PPTViewer() {
   const [canvasReady, setCanvasReady] = useState(false);
   const [renderStatus, setRenderStatus] = useState<'idle' | 'ok' | 'error'>('idle');
   const [currentFile, setCurrentFile] = useState<File | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const viewerRef = useRef<any>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const canvasContainerRef = useRef<HTMLDivElement>(null);
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sessionStartRef = useRef<string | null>(null);
   const termsLearnedRef = useRef<Set<string>>(new Set());
   const saveSessionRef = useRef<() => void>(() => {});
 
   const hasApiKey = !!apiKey;
+
+  // Adaptive canvas sizing: fill container width, maintain aspect ratio
+  useEffect(() => {
+    if (!canvasContainerRef.current || !canvasRef.current || !canvasReady) return;
+    const container = canvasContainerRef.current;
+    const canvas = canvasRef.current;
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const { width } = entry.contentRect;
+        if (width > 0 && canvas.width > 0) {
+          const aspectRatio = canvas.height / canvas.width;
+          const displayWidth = Math.min(width, 960);
+          const displayHeight = displayWidth * aspectRatio;
+          canvas.style.width = `${displayWidth}px`;
+          canvas.style.height = `${displayHeight}px`;
+        }
+      }
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [canvasReady]);
 
   const handleFile = useCallback(async (file: File) => {
     setLoading(true);
@@ -258,6 +281,28 @@ export default function PPTViewer() {
     );
   }
 
+  // Parse current slide text into sentences with key terms
+  const slideSentences = useMemo(() => {
+    const text = slides[currentSlide]?.plainText || '';
+    if (!text.trim()) return [];
+    // Split by sentence-ending punctuation (Chinese + English)
+    const raw = text.split(/(?<=[。！？.!?\n])\s*/).filter(s => s.trim().length > 0);
+    return raw.map(s => {
+      const trimmed = s.trim();
+      // Extract potential key terms from this sentence
+      const terms = (trimmed.match(/[a-zA-Z]{3,}(?:'s)?|[一-鿿]{2,6}(?=[一-鿿]|[\s，。；：])/g) || [])
+        .map(t => t.replace(/[^a-zA-Z一-鿿]/g, ''))
+        .filter(t => t.length >= 2)
+        .filter((t, i, arr) => arr.indexOf(t) === i)
+        .slice(0, 8);
+      const termDefs = terms.map(t => ({
+        term: t,
+        definition: dictionary.find(d => d.term.toLowerCase() === t.toLowerCase())?.definition || '',
+      }));
+      return { text: trimmed, keyTerms: termDefs };
+    });
+  }, [slides, currentSlide, dictionary]);
+
   // Collect unique important words from current slide for hover tags
   const slideWords = slides[currentSlide]?.elements
     .flatMap(el => el.text.split(/[\s,，。；;：:、！!?？()（）\[\]【】]+/))
@@ -288,6 +333,9 @@ export default function PPTViewer() {
               </Space>
             </div>
             <Space>
+              <Tooltip title={sidebarOpen ? '收起侧栏' : '打开侧栏'}>
+                <Button size="small" icon={<FileTextOutlined />} type={sidebarOpen ? 'primary' : 'default'} onClick={() => setSidebarOpen(!sidebarOpen)} />
+              </Tooltip>
               <Button icon={<LeftOutlined />} onClick={() => handleSlideChange(Math.max(0, currentSlide - 1))} disabled={currentSlide === 0}>上一页</Button>
               <Button icon={<RightOutlined />} onClick={() => handleSlideChange(Math.min(slides.length - 1, currentSlide + 1))} disabled={currentSlide === slides.length - 1}>下一页</Button>
               <Button icon={<UploadOutlined />} onClick={() => {
@@ -300,51 +348,90 @@ export default function PPTViewer() {
             </Space>
           </div>
 
-          {/* pptxviewjs Canvas — preserves original PPT formatting */}
-          <Card className="ppt-slide" loading={loading} style={{ overflow: 'auto', textAlign: 'center', padding: canvasReady ? 0 : 24 }}>
-            {canvasReady ? (
-              <canvas ref={canvasRef} style={{ maxWidth: '100%', maxHeight: '65vh', display: 'inline-block' }} />
-            ) : (
-              <Spin />
-            )}
-          </Card>
+          <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              {/* pptxviewjs Canvas — preserves original PPT formatting */}
+              <Card className="ppt-slide" loading={loading} style={{ overflow: 'auto', textAlign: 'center', padding: canvasReady ? 0 : 24, minHeight: 300 }}>
+                {canvasReady ? (
+                  <div ref={canvasContainerRef} style={{ width: '100%', display: 'flex', justifyContent: 'center' }}>
+                    <canvas ref={canvasRef} style={{ display: 'block' }} />
+                  </div>
+                ) : (
+                  <Spin />
+                )}
+              </Card>
 
-          {/* Interactive word tags for hover-to-explain */}
-          <Collapse
-            ghost
-            defaultActiveKey={['text']}
-            style={{ marginTop: 12 }}
-            items={[{
-              key: 'text',
-              label: (
-                <Space size={4}>
-                  <FileTextOutlined />
-                  <Text type="secondary" style={{ fontSize: 13 }}>悬停查看解释（延迟 {hoverDelay}ms）</Text>
-                </Space>
-              ),
-              children: (
-                <Card size="small" style={{ background: '#fafafa' }}>
-                  {slideWords.length > 0 ? (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                      {slideWords.map((word, i) => (
-                        <Tag
-                          key={i}
-                          className="ppt-word"
-                          style={{ cursor: 'pointer', fontSize: 13, padding: '2px 8px', margin: 0 }}
-                          onMouseEnter={(e) => handleWordHover(word, e)}
-                          onMouseLeave={() => { if (hoverTimer.current) clearTimeout(hoverTimer.current); }}
-                        >
-                          {word}
-                        </Tag>
-                      ))}
+              {/* Interactive word tags for hover-to-explain */}
+              <Collapse
+                ghost
+                defaultActiveKey={['text']}
+                style={{ marginTop: 12 }}
+                items={[{
+                  key: 'text',
+                  label: (
+                    <Space size={4}>
+                      <FileTextOutlined />
+                      <Text type="secondary" style={{ fontSize: 13 }}>悬停查看解释（延迟 {hoverDelay}ms）</Text>
+                    </Space>
+                  ),
+                  children: (
+                    <Card size="small" style={{ background: '#fafafa' }}>
+                      {slideWords.length > 0 ? (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                          {slideWords.map((word, i) => (
+                            <Tag
+                              key={i}
+                              className="ppt-word"
+                              style={{ cursor: 'pointer', fontSize: 13, padding: '2px 8px', margin: 0 }}
+                              onMouseEnter={(e) => handleWordHover(word, e)}
+                              onMouseLeave={() => { if (hoverTimer.current) clearTimeout(hoverTimer.current); }}
+                            >
+                              {word}
+                            </Tag>
+                          ))}
+                        </div>
+                      ) : (
+                        <Text type="secondary" style={{ fontSize: 12 }}>本页未检测到可悬停的词语</Text>
+                      )}
+                    </Card>
+                  ),
+                }]}
+              />
+            </div>
+
+            {/* Sidebar: sentence annotations with key terms (collapsible) */}
+            {sidebarOpen && slideSentences.length > 0 && (
+              <Card
+                title={<Space><FileTextOutlined /><Text style={{ fontSize: 14 }}>本页文本</Text></Space>}
+                size="small"
+                style={{ width: 300, flexShrink: 0, maxHeight: 'calc(100vh - 200px)', overflowY: 'auto' }}
+                extra={<Button size="small" type="text" onClick={() => setSidebarOpen(false)}>✕</Button>}
+              >
+                {slideSentences.map((sent, si) => (
+                  <div key={si} style={{ marginBottom: 12, paddingBottom: 8, borderBottom: '1px dashed #e8e8e8' }}>
+                    <div style={{ fontSize: 13, lineHeight: 1.7, color: '#333', borderBottom: '1px dashed #1677ff', paddingBottom: 3, marginBottom: 4 }}>
+                      {sent.text}
                     </div>
-                  ) : (
-                    <Text type="secondary" style={{ fontSize: 12 }}>本页未检测到可悬停的词语</Text>
-                  )}
-                </Card>
-              ),
-            }]}
-          />
+                    {sent.keyTerms.length > 0 && (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>
+                        {sent.keyTerms.map((kt, ti) => (
+                          <Tooltip key={ti} title={kt.definition || '点击查询'}>
+                            <Tag
+                              style={{ cursor: kt.definition ? 'default' : 'pointer', fontSize: 11, margin: 0, lineHeight: '18px' }}
+                              color={kt.definition ? 'blue' : 'default'}
+                              onClick={(e) => { if (!kt.definition) handleWordHover(kt.term, e as any); }}
+                            >
+                              {kt.term}
+                            </Tag>
+                          </Tooltip>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </Card>
+            )}
+          </div>
         </>
       )}
 

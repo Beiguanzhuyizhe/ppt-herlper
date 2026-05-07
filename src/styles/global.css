@@ -31,7 +31,7 @@ body {
 .cat-tooltip { position: absolute; bottom: 100%; right: 0; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px; padding: 8px 12px; font-size: 12px; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,0.1); margin-bottom: 8px; }
 
 /* PPT Viewer */
-.ppt-viewer { max-width: 900px; margin: 0 auto; }
+.ppt-viewer { max-width: 1200px; margin: 0 auto; }
 .ppt-slide { background: white; border-radius: 8px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); padding: 40px; margin-bottom: 16px; min-height: 400px; position: relative; }
 .ppt-text { position: relative; }
 .ppt-word { display: inline; cursor: pointer; position: relative; border-bottom: 1px dashed transparent; transition: all 0.15s; }

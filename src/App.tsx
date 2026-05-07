@@ -3,6 +3,7 @@ import { BookOutlined, FilePptOutlined, DashboardOutlined, SettingOutlined, Ques
 import { message } from 'antd';
 import { useStore } from './store/useStore';
 import Dashboard from './pages/Dashboard';
+import dayjs from 'dayjs';
 import Dictionary from './pages/Dictionary';
 import PPTViewer from './pages/PPTViewer';
 import QuizPage from './pages/QuizPage';
@@ -30,6 +31,10 @@ export default function App() {
   const setSidebarCollapsed = useStore((s) => s.setSidebarCollapsed);
   const clipboardMode = useStore((s) => s.clipboardMode);
   const ocrMode = useStore((s) => s.ocrMode);
+  const addDictEntry = useStore((s) => s.addDictEntry);
+  const addXP = useStore((s) => s.addXP);
+  const dictionary = useStore((s) => s.dictionary);
+  const addCourse = useStore((s) => s.addCourse);
 
   const [clipPopup, setClipPopup] = useState<ClipPopup | null>(null);
 
@@ -76,6 +81,24 @@ export default function App() {
     });
     return cleanup;
   }, []);
+
+  // Listen for add-dict-entry from system popup
+  useEffect(() => {
+    if (!window.electronAPI?.onAddDictEntry) return;
+    const cleanup = window.electronAPI.onAddDictEntry(({ term, definition }) => {
+      if (!dictionary.find(d => d.term.toLowerCase() === term.toLowerCase())) {
+        addDictEntry({
+          id: Date.now().toString(), term, definition,
+          context: '', course: '剪贴板',
+          createdAt: dayjs().format('YYYY-MM-DD HH:mm'),
+          timesReviewed: 1, quizCorrect: 0, quizWrong: 0,
+        });
+        addXP(10);
+        addCourse('剪贴板');
+      }
+    });
+    return cleanup;
+  }, [addDictEntry, addXP, addCourse, dictionary]);
 
   const renderPage = () => {
     switch (currentPage) {

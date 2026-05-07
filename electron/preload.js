@@ -35,4 +35,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.on('ocr-word', handler);
     return () => ipcRenderer.removeListener('ocr-word', handler);
   },
+  onAddDictEntry: (callback) => {
+    const handler = (event, data) => callback(data);
+    ipcRenderer.on('add-dict-entry', handler);
+    return () => ipcRenderer.removeListener('add-dict-entry', handler);
+  },
 });

@@ -1,6 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { Card, Input, Button, List, Tag, Empty, Popconfirm, Select, Space, Typography, Modal, message, Row, Col, Tooltip } from 'antd';
 import { PlusOutlined, DeleteOutlined, SearchOutlined, ExportOutlined, BookOutlined, StarFilled } from '@ant-design/icons';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { useStore, DictEntry } from '../store/useStore';
 import dayjs from 'dayjs';
 
@@ -116,9 +118,9 @@ export default function Dictionary() {
                   <Text strong style={{ fontSize: 15 }}>{entry.term}</Text>
                   <Tag color="blue">{entry.course}</Tag>
                 </div>
-                <Text type="secondary" style={{ fontSize: 13, display: 'block', marginBottom: 4, lineHeight: 1.6 }} ellipsis>
-                  {entry.definition}
-                </Text>
+                <div style={{ fontSize: 13, display: 'block', marginBottom: 4, lineHeight: 1.6, color: '#666', maxHeight: 80, overflow: 'hidden' }}>
+                  <ReactMarkdown remarkPlugins={[remarkGfm]}>{entry.definition}</ReactMarkdown>
+                </div>
                 <div style={{ fontSize: 12, color: '#999' }}>
                   {entry.timesReviewed > 0 && <Tooltip title="复习次数"><StarFilled style={{ color: '#faad14', marginRight: 4 }} />{entry.timesReviewed}</Tooltip>}
                   <Text style={{ marginLeft: 8, fontSize: 11 }}>{entry.createdAt}</Text>

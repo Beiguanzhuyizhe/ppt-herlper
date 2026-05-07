@@ -48,6 +48,7 @@ export default function FloatingPopup({ text, position, onClose }: FloatingPopup
   const addXP = useStore((s) => s.addXP);
   const addSession = useStore((s) => s.addSession);
   const dictionary = useStore((s) => s.dictionary);
+  const clipboardMode = useStore((s) => s.clipboardMode);
 
   const [loading, setLoading] = useState(true);
   const [content, setContent] = useState('');
@@ -88,13 +89,22 @@ export default function FloatingPopup({ text, position, onClose }: FloatingPopup
         setHistory([{ role: 'assistant', content: result }]);
         setLoading(false);
 
-        // Also show a system-level always-on-top popup
+        // Show system-level always-on-top popup with API config for follow-up
         try {
           const html = markdownToHtml(result);
           if (window.electronAPI?.showSystemPopup) {
-            window.electronAPI.showSystemPopup({ term: shortTerm, contentHtml: html });
+            window.electronAPI.showSystemPopup({
+              term: shortTerm,
+              contentHtml: html,
+              apiConfig: { apiKey, provider: apiProvider, model: modelName, baseUrl: apiBaseUrl },
+            });
           }
         } catch { /* popup is best-effort */ }
+
+        // When clipboardMode is on, close the in-app popup (only keep system popup)
+        if (clipboardMode) {
+          onClose();
+        }
       })
       .catch((err) => {
         setContent('获取解释失败：' + err.message);

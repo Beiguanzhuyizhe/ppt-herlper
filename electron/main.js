@@ -5,6 +5,7 @@ let mainWindow = null;
 let tray = null;
 let popupWindow = null;
 let systemPopupWindow = null;
+let systemPopupConfig = null;
 let lastClipboard = '';
 let clipboardInterval = null;
 let hoverModeActive = false;
@@ -111,19 +112,21 @@ function createPopupWindow(explanation, position) {
 }
 
 // Create an always-on-top system popup for clipboard explanations
-function createSystemPopup(term, contentHtml) {
+function createSystemPopup(term, contentHtml, apiConfig) {
   if (systemPopupWindow && !systemPopupWindow.isDestroyed()) {
     systemPopupWindow.close();
   }
+
+  systemPopupConfig = apiConfig || null;
 
   const cursorPos = screen.getCursorScreenPoint();
   const popupPath = path.join(__dirname, 'popup.html');
 
   systemPopupWindow = new BrowserWindow({
     width: 380,
-    height: 300,
+    height: 350,
     x: Math.min(cursorPos.x + 20, screen.getPrimaryDisplay().workAreaSize.width - 400),
-    y: Math.min(cursorPos.y + 10, screen.getPrimaryDisplay().workAreaSize.height - 330),
+    y: Math.min(cursorPos.y + 10, screen.getPrimaryDisplay().workAreaSize.height - 430),
     frame: false,
     transparent: false,
     alwaysOnTop: true,
@@ -131,9 +134,9 @@ function createSystemPopup(term, contentHtml) {
     resizable: false,
     show: false,
     webPreferences: {
+      preload: path.join(__dirname, 'popup-preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true,
     },
   });
 
@@ -141,7 +144,7 @@ function createSystemPopup(term, contentHtml) {
 
   systemPopupWindow.webContents.on('did-finish-load', () => {
     if (!systemPopupWindow || systemPopupWindow.isDestroyed()) return;
-    // Inject content via executeJavaScript — more reliable than data: URLs
+    // Inject content via executeJavaScript
     const safeTerm = JSON.stringify(term);
     const safeHtml = JSON.stringify(contentHtml);
     systemPopupWindow.webContents.executeJavaScript(
@@ -310,8 +313,38 @@ ipcMain.handle('show-popup', (event, { text, position }) => {
 });
 
 // System-level always-on-top popup for clipboard explanations
-ipcMain.handle('show-system-popup', (event, { term, contentHtml }) => {
-  createSystemPopup(term, contentHtml);
+ipcMain.handle('show-system-popup', (event, { term, contentHtml, apiConfig }) => {
+  createSystemPopup(term, contentHtml, apiConfig);
+  return true;
+});
+
+// System popup: return stored API config (sent from renderer when popup was created)
+ipcMain.handle('popup-get-config', () => {
+  return systemPopupConfig;
+});
+
+// System popup: close the popup
+ipcMain.handle('popup-close', () => {
+  if (systemPopupWindow && !systemPopupWindow.isDestroyed()) {
+    systemPopupWindow.close();
+  }
+  return true;
+});
+
+// System popup: add entry to dictionary (forward to main window renderer)
+ipcMain.handle('popup-add-dict', (event, { term, definition }) => {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('add-dict-entry', { term, definition });
+  }
+  return true;
+});
+
+// System popup: move window by delta
+ipcMain.handle('popup-move-by', (event, dx, dy) => {
+  if (systemPopupWindow && !systemPopupWindow.isDestroyed()) {
+    const [x, y] = systemPopupWindow.getPosition();
+    systemPopupWindow.setPosition(x + dx, y + dy);
+  }
   return true;
 });
 
