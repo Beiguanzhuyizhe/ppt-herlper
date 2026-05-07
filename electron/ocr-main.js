@@ -27,7 +27,7 @@ function extractWordsNearCursor(words, cursorX, cursorY, displayBounds) {
   return closestWord;
 }
 
-export async function runOcrCycle(desktopCapturer, screen) {
+async function runOcrCycle(desktopCapturer, screen) {
   try {
     const sources = await desktopCapturer.getSources({
       types: ['screen'],
@@ -65,7 +65,7 @@ export async function runOcrCycle(desktopCapturer, screen) {
   return null;
 }
 
-export function startOcrMain(desktopCapturer, screen, mainWindow) {
+function startOcrMain(desktopCapturer, screen, mainWindow) {
   if (ocrInterval) return;
   ocrEnabled = true;
   mainWindowRef = mainWindow;
@@ -83,7 +83,7 @@ export function startOcrMain(desktopCapturer, screen, mainWindow) {
   }, 4000);
 }
 
-export function stopOcrMain() {
+function stopOcrMain() {
   ocrEnabled = false;
   if (ocrInterval) {
     clearInterval(ocrInterval);
@@ -91,3 +91,5 @@ export function stopOcrMain() {
   }
   lastOcrWord = '';
 }
+
+module.exports = { runOcrCycle, startOcrMain, stopOcrMain };
