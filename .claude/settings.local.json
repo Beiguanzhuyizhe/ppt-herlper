@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git add *)",
+      "Bash(git commit -m ' *)",
+      "Bash(node -e ' *)",
+      "Bash(node -e \"const pkg=require\\('fs'\\).readFileSync\\('/dev/stdin','utf8'\\); const j=JSON.parse\\(pkg\\); console.log\\('main:', j.main\\); console.log\\('exports:', JSON.stringify\\(j.exports\\)\\);\")",
+      "Bash(node -e \"const pkg=require\\('./node_modules/tesseract.js/package.json'\\); console.log\\('main:', pkg.main, 'exports:', JSON.stringify\\(pkg.exports\\)\\)\")",
+      "Bash(npm run *)",
+      "Bash(node -e \"const fs=require\\('fs'\\); const c=fs.readFileSync\\('node_modules/pptxviewjs/dist/PptxViewJS.min.js','utf8'\\); const idx=c.indexOf\\('readAsArrayBuffer'\\); console.log\\(c.substring\\(Math.max\\(0,idx-200\\), idx+100\\)\\)\")",
+      "Bash(node -e \"const fs=require\\('fs'\\); const c=fs.readFileSync\\('node_modules/pptxviewjs/dist/PptxViewJS.cjs.js','utf8'\\); const idx=c.indexOf\\('readAsArrayBuffer'\\); console.log\\(c.substring\\(Math.max\\(0,idx-300\\), idx+150\\)\\)\")",
+      "Bash(node *)",
+      "Bash(npx vite *)",
+      "Bash(git commit *)",
+      "Bash(file dist/assets/*.js)",
+      "Bash(python3 -c ' *)"
+    ]
+  }
+}
