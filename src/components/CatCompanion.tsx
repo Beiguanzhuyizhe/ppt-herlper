@@ -1,3 +1,4 @@
+import { growth, skinLevels } from '../learning/data';
 import React, { useState } from 'react';
 import { Tooltip, Progress, Tag, Modal, Select, Button, Space, Typography } from 'antd';
 import { useStore } from '../store/useStore';
@@ -188,15 +189,7 @@ export default function CatCompanion() {
   const unlockedSkins = useStore((s) => s.unlockedSkins);
   const setActiveSkin = useStore((s) => s.setActiveSkin);
 
-  const getCatStage = (xp: number) => {
-    if (xp < 30) return 'baby';
-    if (xp < 90) return 'child';
-    if (xp < 180) return 'teen';
-    return 'adult';
-  };
-
-  const stage = getCatStage(totalXP);
-  const level = Math.floor(totalXP / 30) + 1;
+  const { level, stage } = growth(totalXP);
   const nextLevelXP = level * 30;
   const currentLevelXP = (level - 1) * 30;
   const progress = ((totalXP - currentLevelXP) / (nextLevelXP - currentLevelXP)) * 100;
@@ -267,11 +260,11 @@ export default function CatCompanion() {
           <p>• 学习新词条 +10 XP</p>
           <p>• 答对测验 +15 XP</p>
           <p>• 答错测验 +5 XP</p>
-          <p>• 50 XP 解锁小红</p>
-          <p>• 150 XP 解锁土豪金</p>
-          <p>• 300 XP 解锁彩虹</p>
-          <p>• 500 XP 解锁三花</p>
-          <p>• 800 XP 解锁狸花</p>
+          <p>• {skinLevels.red} XP 解锁小红</p>
+          <p>• {skinLevels.gold} XP 解锁土豪金</p>
+          <p>• {skinLevels.rainbow} XP 解锁彩虹</p>
+          <p>• {skinLevels.calico} XP 解锁三花</p>
+          <p>• {skinLevels.tabby} XP 解锁狸花</p>
         </div>
       </Modal>
     </>

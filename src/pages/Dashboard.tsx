@@ -1,3 +1,4 @@
+import { useToday } from '../learning/useToday';
 import React, { useMemo } from 'react';
 import { Card, Row, Col, Progress, Typography, Divider, List, Tag, Alert } from 'antd';
 import { ClockCircleOutlined, BookOutlined, CheckCircleOutlined, FireOutlined, BulbOutlined } from '@ant-design/icons';
@@ -13,10 +14,7 @@ export default function Dashboard() {
   const dictionary = useStore((s) => s.dictionary);
   const quizHistory = useStore((s) => s.quizHistory);
   const totalXP = useStore((s) => s.totalXP);
-  const getTodayStats = useStore((s) => s.getTodayStats);
-
-  const todayStats = getTodayStats();
-  const today = dayjs().format('YYYY-MM-DD');
+  const { today, todayStats } = useToday();
 
   const hour = dayjs().hour();
   const greeting = hour < 6 ? '夜深了，注意休息！' :
@@ -27,7 +25,7 @@ export default function Dashboard() {
     hour < 22 ? '晚上好，今天学得怎么样？' :
     '夜深了，学累了就去放松一下吧！';
 
-  const encouragement = todayStats.duration === 0 ? '今天还没有学习记录，打开PPT开始吧！' :
+  const encouragement = todayStats.duration === 0 && !todayStats.termsLearned && !todayStats.reviews && !todayStats.quizzesTotal ? '今天还没有学习记录，打开PPT开始吧！' :
     todayStats.quizzesTotal === 0 ? '今天学了一些新知识，做几道测验巩固一下吧！' :
     todayStats.quizzesCorrect / Math.max(todayStats.quizzesTotal, 1) >= 0.8 ?
       '今天的正确率很高，继续保持！' :
@@ -49,7 +47,8 @@ export default function Dashboard() {
   const recentQuiz = quizHistory.filter((q) => q.date === today).slice(-5).reverse();
 
   // Need-review terms (low quiz accuracy)
-  const needReview = dictionary.filter((d) => d.quizWrong > d.quizCorrect && d.quizWrong > 0).slice(0, 5);
+  const needReview = dictionary.filter((d) => d.quizWrong > 0)
+    .sort((a, b) => b.quizWrong / (b.quizWrong + b.quizCorrect) - a.quizWrong / (a.quizWrong + a.quizCorrect)).slice(0, 5);
 
   return (
     <div style={{ maxWidth: 1000, margin: '0 auto' }}>
@@ -67,7 +66,7 @@ export default function Dashboard() {
         <Col span={6}>
           <Card size="small" className="stat-card">
             <ClockCircleOutlined style={{ fontSize: 20, color: '#1677ff' }} />
-            <div className="stat-value">{todayStats.duration}</div>
+            <div className="stat-value">{todayStats.duration > 0 && todayStats.duration < 1 ? '< 1' : todayStats.duration}</div>
             <div className="stat-label">今日学习（分钟）</div>
           </Card>
         </Col>
@@ -75,7 +74,7 @@ export default function Dashboard() {
           <Card size="small" className="stat-card">
             <BookOutlined style={{ fontSize: 20, color: '#52c41a' }} />
             <div className="stat-value">{todayStats.termsLearned}</div>
-            <div className="stat-label">今日词条</div>
+            <div className="stat-label">新增词条 · 复习 {todayStats.reviews} 次</div>
           </Card>
         </Col>
         <Col span={6}>
@@ -110,7 +109,7 @@ export default function Dashboard() {
                       <Cell key={i} fill={COLORS[i % COLORS.length]} />
                     ))}
                   </Pie>
-                  <Tooltip formatter={(value: number) => `${value} 分钟`} />
+                  <Tooltip formatter={(value: number) => `${Number(value.toFixed(2))} 分钟`} />
                 </PieChart>
               </ResponsiveContainer>
             ) : (

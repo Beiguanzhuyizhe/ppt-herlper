@@ -1,7 +1,8 @@
+import { answer, type Item } from '../learning/quiz';
 import { create } from 'zustand';
 import dayjs from 'dayjs';
-import { coursesFor, migrateLearning, reward, summary, type DictEntry, type Learning,
-  type LearningSession, type QuizRecord } from '../learning/data';
+import { coursesFor, migrateLearning, type DictEntry, type Learning,
+  type LearningSession } from '../learning/data';
 import { collectTerm, editEntry, review, type Submission } from '../learning/dictionary';
 import { defaults, encodeLearning, encodeSettings, keys, loadProfile, type Settings } from './storage';
 
@@ -22,10 +23,8 @@ interface State extends Learning, Settings {
   reviewTerm(id: string): void;
   removeDictEntry(id: string): void;
   edit(entry: DictEntry): boolean;
-  addQuizRecord(record: QuizRecord): void;
-  addXP(amount: number): void;
+  submit(item: Item, selected: number): boolean;
   addSession(session: LearningSession): void;
-  getTodayStats(): ReturnType<typeof summary>;
 }
 
 function initialProfile() {
@@ -69,10 +68,12 @@ export const useStore = create<State>((set, get) => ({
     if (patch) set(patch);
     return !!patch;
   },
-  addQuizRecord: record => set(s => ({ quizHistory: [...s.quizHistory, record] })),
-  addXP: amount => set(s => reward(s, amount)),
+  submit(item, selected) {
+    const patch = answer(get(), item, selected, dayjs().format('YYYY-MM-DD'));
+    if (patch) set(patch);
+    return !!patch;
+  },
   addSession: session => set(s => ({ sessions: [...s.sessions, session] })),
-  getTodayStats: () => summary(get()),
 }));
 
 const dataKeys = Object.keys(migrateLearning({})) as (keyof Learning)[];

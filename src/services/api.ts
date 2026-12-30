@@ -1,3 +1,4 @@
+import type { DictEntry } from '../learning/data';
 import { parseQuestion } from '../learning/question';
 import type { Message, ModelRequest } from '../shared/contracts';
 
@@ -78,6 +79,7 @@ export async function askFollowUp(
 }
 
 export async function generateQuiz(
+  target: DictEntry,
   terms: string[],
   apiKey: string,
   provider: string,
@@ -90,11 +92,11 @@ export async function generateQuiz(
     {
       role: 'system',
       content:
-        '你是一个出题助手。根据给定的术语列表，出一道选择题。只输出JSON格式，不要其他文字：{"question": "题目", "options": ["选项A", "选项B", "选项C", "选项D"], "correctIndex": 0}',
+        '你是一个出题助手。只考查指定的目标词，依据其课程与释义出一道选择题。只输出JSON格式，不要其他文字：{"question": "题目", "options": ["选项A", "选项B", "选项C", "选项D"], "correctIndex": 0}',
     },
     {
       role: 'user',
-      content: `请根据以下术语出一道选择题：${termsList}`,
+      content: `目标词「${target.term}」\n课程「${target.course}」\n释义「${target.definition}」\n可选干扰词「${termsList}」`,
     },
   ];
 

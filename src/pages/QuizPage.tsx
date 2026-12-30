@@ -1,20 +1,13 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { buildQuiz, type Item } from '../learning/quiz';
+import { useToday } from '../learning/useToday';
 import { Card, Button, Typography, Space, Alert, Progress, Empty, Tag, message, Radio, Spin, Tooltip, Tabs } from 'antd';
 import { ReloadOutlined, TrophyOutlined, CheckCircleFilled, CloseCircleFilled, HistoryOutlined } from '@ant-design/icons';
-import { useStore, QuizRecord } from '../store/useStore';
+import { useStore } from '../store/useStore';
 import { generateQuiz } from '../services/api';
-import dayjs from 'dayjs';
 import CatCompanion from '../components/CatCompanion';
 
 const { Text, Title } = Typography;
-
-interface QuizItem {
-  question: string;
-  options: string[];
-  correctIndex: number;
-  selectedIndex: number | null;
-  answered: boolean;
-}
 
 export default function QuizPage({ openSettings }: { openSettings: () => void }) {
   const apiKey = useStore((s) => s.apiKey);
@@ -22,92 +15,58 @@ export default function QuizPage({ openSettings }: { openSettings: () => void })
   const apiBaseUrl = useStore((s) => s.apiBaseUrl);
   const modelName = useStore((s) => s.modelName);
   const dictionary = useStore((s) => s.dictionary);
-  const addQuizRecord = useStore((s) => s.addQuizRecord);
-  const addXP = useStore((s) => s.addXP);
-  const addDictEntry = useStore((s) => s.addDictEntry);
+  const submit = useStore(s => s.submit);
   const quizHistory = useStore((s) => s.quizHistory);
   const totalXP = useStore((s) => s.totalXP);
 
-  const [quizzes, setQuizzes] = useState<QuizItem[]>([]);
+  const [quizzes, setQuizzes] = useState<Item[]>([]);
   const [loading, setLoading] = useState(false);
   const [started, setStarted] = useState(false);
 
-  const todayCorrect = quizHistory.filter((q) => q.date === dayjs().format('YYYY-MM-DD') && q.userAnswer === q.correctAnswer).length;
-  const todayTotal = quizHistory.filter((q) => q.date === dayjs().format('YYYY-MM-DD') && q.userAnswer !== null).length;
+  const { todayStats: { quizzesCorrect: todayCorrect, quizzesTotal: todayTotal } } = useToday();
+  const wrongAnswers = quizHistory.filter(q => q.userAnswer !== null && q.userAnswer !== q.correctAnswer);
+  const [error, setError] = useState('');
+  const pending = useRef<AbortController>();
+  useEffect(() => () => pending.current?.abort(), []);
 
-  // Collect wrong answers for review
-  const wrongAnswers = quizHistory.filter((q) => q.userAnswer !== null && q.userAnswer !== q.correctAnswer);
-
-  const startQuiz = useCallback(async () => {
-    if (!apiKey) { message.warning('请先在设置中配置 API Key'); return; }
-    if (dictionary.length === 0) { message.warning('词典为空，请先添加词条'); return; }
-
+  async function startQuiz() {
+    if (!dictionary.length) { message.warning('词典为空，请先添加词条'); return; }
+    pending.current?.abort();
+    const controller = new AbortController();
+    pending.current = controller;
     setLoading(true);
     setStarted(true);
-
-    const terms = dictionary.map((d) => d.term);
-    const items: QuizItem[] = [];
-
-    // Generate 5 questions
-    for (let i = 0; i < 5; i++) {
-      const shuffled = [...terms].sort(() => Math.random() - 0.5).slice(0, 4);
-      try {
-        const result = await generateQuiz(shuffled, apiKey, apiProvider, modelName, apiBaseUrl || undefined);
-        if (result) {
-          items.push({ ...result, selectedIndex: null, answered: false });
-        }
-      } catch {
-        // Skip failed generation
-      }
-      await new Promise((r) => setTimeout(r, 300));
-    }
-
-    if (items.length === 0) {
-      message.error('生成题目失败，请重试');
-      setStarted(false);
-    } else {
+    setError('');
+    setQuizzes([]);
+    try {
+      const { items, error } = await buildQuiz(dictionary, (target, others, signal) =>
+        generateQuiz(target, others, apiKey, apiProvider, modelName, apiBaseUrl, signal), controller.signal);
+      if (controller.signal.aborted) return;
       setQuizzes(items);
+      setStarted(items.length > 0);
+      setError(error);
+    } catch {
+      if (!controller.signal.aborted) {
+        setError('生成题目失败，请重试');
+        setStarted(false);
+      }
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
     }
-    setLoading(false);
-  }, [apiKey, apiProvider, apiBaseUrl, modelName, dictionary]);
+  }
 
-  const handleAnswer = useCallback((quizIndex: number, optionIndex: number) => {
-    if (quizzes[quizIndex].answered) return;
-
-    const newQuizzes = [...quizzes];
-    newQuizzes[quizIndex] = {
-      ...newQuizzes[quizIndex],
-      selectedIndex: optionIndex,
-      answered: true,
-    };
-    setQuizzes(newQuizzes);
-
-    const correct = optionIndex === newQuizzes[quizIndex].correctIndex;
-
-    const record: QuizRecord = {
-      id: Date.now().toString() + quizIndex,
-      question: newQuizzes[quizIndex].question,
-      options: newQuizzes[quizIndex].options,
-      correctAnswer: newQuizzes[quizIndex].correctIndex,
-      userAnswer: optionIndex,
-      termId: '',
-      date: dayjs().format('YYYY-MM-DD'),
-    };
-    addQuizRecord(record);
-
-    if (correct) {
-      addXP(15);
-      message.success('回答正确！+15 XP');
-    } else {
-      message.info(`回答错误，正确答案是：${newQuizzes[quizIndex].options[newQuizzes[quizIndex].correctIndex]}`);
-      addXP(5);
-    }
-  }, [quizzes, addQuizRecord, addXP]);
+  function handleAnswer(index: number, option: number) {
+    const item = quizzes[index];
+    if (!submit(item, option)) return;
+    setQuizzes(previous => previous.map(q => q.id === item.id ? { ...q, selectedIndex: option, answered: true } : q));
+    if (option === item.correctIndex) message.success('回答正确！+15 XP');
+    else message.info(`回答错误，正确答案是 ${item.options[item.correctIndex]}`);
+  }
 
   const allAnswered = quizzes.length > 0 && quizzes.every((q) => q.answered);
   const correctCount = quizzes.filter((q) => q.selectedIndex === q.correctIndex).length;
 
-  if (!apiKey) {
+  if (!apiKey.trim()) {
     return (
       <div style={{ maxWidth: 700, margin: '100px auto', textAlign: 'center' }}>
         <Empty description="请先在设置中配置 API Key">
@@ -130,6 +89,9 @@ export default function QuizPage({ openSettings }: { openSettings: () => void })
         </Space>
       </div>
 
+      {error && <Alert showIcon style={{ marginBottom: 12 }} type="warning"
+        message={`生成 ${quizzes.length}/5 题。${error}`}
+        action={<Button onClick={startQuiz}>重新生成</Button>} />}
       {!started ? (
         <Card style={{ textAlign: 'center', padding: '60px 20px' }}>
           <div style={{ fontSize: 48, marginBottom: 16 }}>📝</div>
@@ -152,7 +114,7 @@ export default function QuizPage({ openSettings }: { openSettings: () => void })
       ) : (
         <>
           {quizzes.map((quiz, i) => (
-            <Card key={i} size="small" style={{ marginBottom: 12 }} title={`第 ${i + 1} 题`}
+            <Card key={quiz.id} size="small" style={{ marginBottom: 12 }} title={`第 ${i + 1} 题`}
               extra={quiz.answered ? (
                 quiz.selectedIndex === quiz.correctIndex
                   ? <CheckCircleFilled style={{ color: '#52c41a', fontSize: 18 }} />
@@ -197,10 +159,10 @@ export default function QuizPage({ openSettings }: { openSettings: () => void })
               <Title level={4}>
                 得分：{correctCount} / {quizzes.length}
               </Title>
-              <Progress percent={Math.round((correctCount / quizzes.length) * 100)} status={correctCount >= 3 ? 'success' : 'exception'} />
+              <Progress percent={Math.round((correctCount / quizzes.length) * 100)} status={correctCount / quizzes.length >= 0.6 ? 'success' : 'exception'} />
               <Alert
-                message={correctCount === quizzes.length ? '全部正确！太棒了！' : correctCount >= 3 ? '不错，继续加油！' : '需要多复习一下哦'}
-                type={correctCount >= 3 ? 'success' : 'warning'}
+                message={correctCount === quizzes.length ? '全部正确！太棒了！' : correctCount / quizzes.length >= 0.6 ? '不错，继续加油！' : '需要多复习一下哦'}
+                type={correctCount / quizzes.length >= 0.6 ? 'success' : 'warning'}
                 showIcon
                 style={{ marginTop: 12, marginBottom: 12 }}
               />
@@ -211,7 +173,7 @@ export default function QuizPage({ openSettings }: { openSettings: () => void })
       )}
 
       {/* Error notebook: correct and wrong answers in separate tabs */}
-      {wrongAnswers.length > 0 && (
+      {quizHistory.length > 0 && (
         <Card size="small" style={{ marginTop: 20 }} title={
           <Space><HistoryOutlined /><span>错题本</span></Space>
         }>
@@ -228,6 +190,7 @@ export default function QuizPage({ openSettings }: { openSettings: () => void })
                         borderBottom: i < wrongAnswers.length - 1 ? '1px solid #f0f0f0' : 'none',
                       }}>
                         <Text style={{ fontSize: 13, fontWeight: 500, display: 'block', marginBottom: 4 }}>{record.question}</Text>
+                        <Tag>{record.termId ? dictionary.find(e => e.id === record.termId)?.term ?? '词条已删除' : '未关联'}</Tag>
                         <Space size={12} wrap>
                           <Text style={{ fontSize: 12, color: '#ff4d4f' }}>
                             <CloseCircleFilled /> 你的答案：{record.options[record.userAnswer!]}
@@ -253,6 +216,7 @@ export default function QuizPage({ openSettings }: { openSettings: () => void })
                         borderBottom: i < quizHistory.filter(q => q.userAnswer !== null && q.userAnswer === q.correctAnswer).length - 1 ? '1px solid #f0f0f0' : 'none',
                       }}>
                         <Text style={{ fontSize: 13, fontWeight: 500, display: 'block', marginBottom: 4 }}>{record.question}</Text>
+                        <Tag>{record.termId ? dictionary.find(e => e.id === record.termId)?.term ?? '词条已删除' : '未关联'}</Tag>
                         <Space size={12} wrap>
                           <Text style={{ fontSize: 12, color: '#52c41a' }}>
                             <CheckCircleFilled /> {record.options[record.correctAnswer]}
