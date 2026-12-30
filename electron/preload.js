@@ -1,43 +1,21 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
+function listen(channel) {
+  return callback => {
+    const handle = (_, value) => callback(value);
+    ipcRenderer.on(channel, handle);
+    return () => ipcRenderer.removeListener(channel, handle);
+  };
+}
 contextBridge.exposeInMainWorld('electronAPI', {
+  apiCall: params => ipcRenderer.invoke('api-call', params),
   cancelCall: id => ipcRenderer.invoke('api-cancel', id),
-  apiCall: (params) => ipcRenderer.invoke('api-call', params),
-
-  // Clipboard / hover
-  getCursorPos: () => ipcRenderer.invoke('get-cursor-pos'),
-  setHoverMode: (active) => ipcRenderer.invoke('set-hover-mode', active),
-  showPopup: (data) => ipcRenderer.invoke('show-popup', data),
-
-  // System popup (always-on-top window for clipboard explanations)
-  showSystemPopup: (data) => ipcRenderer.invoke('show-system-popup', data),
-
-  // Screenshot capture for OCR mode
-  takeScreenshot: () => ipcRenderer.invoke('take-screenshot'),
-
-  // OCR mode start/stop
+  showSystemPopup: view => ipcRenderer.invoke('show-system-popup', view),
+  hideSystemPopup: id => ipcRenderer.invoke('hide-system-popup', id),
+  onPopupAction: listen('popup-action'),
   startOcr: () => ipcRenderer.invoke('ocr-start'),
   stopOcr: () => ipcRenderer.invoke('ocr-stop'),
-
-  // Events from main process
-  onClipboardText: (callback) => {
-    const handler = (event, data) => callback(data);
-    ipcRenderer.on('clipboard-text', handler);
-    return () => ipcRenderer.removeListener('clipboard-text', handler);
-  },
-  onHoverModeChanged: (callback) => {
-    const handler = (event, active) => callback(active);
-    ipcRenderer.on('hover-mode-changed', handler);
-    return () => ipcRenderer.removeListener('hover-mode-changed', handler);
-  },
-  onOcrWord: (callback) => {
-    const handler = (event, data) => callback(data);
-    ipcRenderer.on('ocr-word', handler);
-    return () => ipcRenderer.removeListener('ocr-word', handler);
-  },
-  onAddDictEntry: (callback) => {
-    const handler = (event, data) => callback(data);
-    ipcRenderer.on('add-dict-entry', handler);
-    return () => ipcRenderer.removeListener('add-dict-entry', handler);
-  },
+  onClipboardText: listen('clipboard-text'),
+  onOcrWord: listen('ocr-word'),
+  onHoverModeChanged: listen('hover-mode-changed'),
 });

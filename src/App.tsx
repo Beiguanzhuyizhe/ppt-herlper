@@ -20,76 +20,18 @@ const pages: { key: PageKey; label: string; icon: React.ReactNode }[] = [
   { key: 'settings', label: '设置', icon: <SettingOutlined /> },
 ];
 
-interface ClipPopup {
-  text: string;
-  position: { x: number; y: number };
-}
-
 export default function App() {
   const [currentPage, setCurrentPage] = useState<PageKey>('dashboard');
   const [returnTo, setReturnTo] = useState<PageKey>();
   const openSettings = () => { setReturnTo(currentPage); setCurrentPage('settings'); };
   const sidebarCollapsed = useStore((s) => s.sidebarCollapsed);
   const setSidebarCollapsed = useStore((s) => s.setSidebarCollapsed);
-  const clipboardMode = useStore((s) => s.clipboardMode);
-  const ocrMode = useStore((s) => s.ocrMode);
-  const addDictEntry = useStore((s) => s.addDictEntry);
   const storageError = useStore(s => s.storageError);
-
-  const [clipPopup, setClipPopup] = useState<ClipPopup | null>(null);
-
-  // Listen for clipboard text from main process
+  const ocrMode = useStore(s => s.ocrMode);
   useEffect(() => {
-    if (typeof window !== 'undefined' && window.electronAPI?.onClipboardText) {
-      const cleanup = window.electronAPI.onClipboardText((data) => {
-        if (clipboardMode && data.text && data.text.trim().length > 1) {
-          setClipPopup({ text: data.text.trim(), position: data.position });
-        }
-      });
-      return cleanup;
-    }
-  }, [clipboardMode]);
-
-  // Listen for hover mode changes
-  useEffect(() => {
-    if (typeof window !== 'undefined' && window.electronAPI?.onHoverModeChanged) {
-      const cleanup = window.electronAPI.onHoverModeChanged((active) => {
-        message.info(active ? '悬停模式已开启' : '悬停模式已关闭');
-      });
-      return cleanup;
-    }
-  }, []);
-
-  // OCR mode: start/stop main-process OCR loop
-  useEffect(() => {
-    if (!window.electronAPI) return;
-
-    if (ocrMode) {
-      window.electronAPI.startOcr().catch(() => {});
-    } else {
-      window.electronAPI.stopOcr().catch(() => {});
-    }
+    const api = window.electronAPI;
+    if (api) void (ocrMode ? api.startOcr() : api.stopOcr()).catch(() => message.warning('OCR 未启动'));
   }, [ocrMode]);
-
-  // Listen for OCR word detection
-  useEffect(() => {
-    if (!window.electronAPI?.onOcrWord) return;
-    const cleanup = window.electronAPI.onOcrWord((data) => {
-      if (data.text && data.text.trim().length >= 2) {
-        setClipPopup({ text: data.text.trim(), position: data.position });
-      }
-    });
-    return cleanup;
-  }, []);
-
-  // Listen for add-dict-entry from system popup
-  useEffect(() => {
-    if (!window.electronAPI?.onAddDictEntry) return;
-    const cleanup = window.electronAPI.onAddDictEntry(({ term, definition }) => {
-      addDictEntry({ term, definition, context: '', course: '剪贴板', source: 'clipboard' });
-    });
-    return cleanup;
-  }, [addDictEntry]);
 
   const renderPage = () => {
     switch (currentPage) {
@@ -148,14 +90,7 @@ export default function App() {
         {storageError && <Alert type="warning" message={storageError} showIcon />}
         <PageBoundary key={currentPage}>{renderPage()}</PageBoundary>
 
-        {/* Clipboard popup overlay */}
-        {clipPopup && (
-          <FloatingPopup
-            text={clipPopup.text}
-            position={clipPopup.position}
-            onClose={() => setClipPopup(null)}
-          />
-        )}
+        <FloatingPopup />
       </div>
     </div>
   );

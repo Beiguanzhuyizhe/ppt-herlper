@@ -1,9 +1,10 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-contextBridge.exposeInMainWorld('popupAPI', {
-  apiCall: (params) => ipcRenderer.invoke('api-call', params),
-  getConfig: () => ipcRenderer.invoke('popup-get-config'),
-  close: () => ipcRenderer.invoke('popup-close'),
-  moveBy: (dx, dy) => ipcRenderer.invoke('popup-move-by', dx, dy),
-  addDictEntry: (data) => ipcRenderer.invoke('popup-add-dict', data),
+contextBridge.exposeInMainWorld('popup', {
+  onView(fn) {
+    const receive = (_, data) => fn(data);
+    ipcRenderer.on('popup-view', receive);
+    return () => ipcRenderer.removeListener('popup-view', receive);
+  },
+  act: action => ipcRenderer.send('popup-action', action),
 });
