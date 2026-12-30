@@ -93,3 +93,36 @@ test('inactive system popup expires after two minutes, inactivity reset and clos
   timeout();
   assert.deepEqual(actions.map(a => JSON.parse(a)), [{ id: 'current', kind: 'close' }]);
 });
+
+test('a supported desktop keeps the popup on top, unavailable topmost exposes its taskbar entry', async () => {
+  const { createPopup } = require('../electron/windows/popup');
+  for (const supported of [true, false]) {
+    let taskbar = false;
+    let shown = false;
+    let topmost: boolean | undefined;
+    class WindowStub extends EventEmitter {
+      constructor(options: { alwaysOnTop: boolean }) { super(); assert.equal(options.alwaysOnTop, true); }
+      webContents = { send: (_: string, value: { topmost: boolean }) => { topmost = value.topmost; } };
+      async loadFile() {}
+      showInactive() { shown = true; }
+      setAlwaysOnTop(value: boolean) { assert.ok(value); }
+      isAlwaysOnTop() { return supported; }
+      setSkipTaskbar(skip: boolean) { taskbar = !skip; }
+      isDestroyed() { return false; }
+      destroy() { this.emit('closed'); }
+    }
+    const area = { x: 0, y: 0, width: 1200, height: 800 };
+    const popup = createPopup({
+      BrowserWindow: WindowStub, screen: { getDisplayNearestPoint: () => ({ workArea: area }) },
+    }, () => {});
+    const view = { id: 'initial', position: { x: 0, y: 0 } };
+    assert.ok(await popup.show(view));
+    assert.ok(shown);
+    assert.equal(taskbar, !supported);
+    assert.equal(topmost, supported);
+    popup.close(view.id);
+    shown = false;
+    await popup.show(view);
+    assert.equal(shown, false);
+  }
+});

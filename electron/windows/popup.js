@@ -12,6 +12,13 @@ function popupBounds(position, area) {
 
 function createPopup({ BrowserWindow, screen }, send) {
   let current, dismissed;
+  function publish() {
+    const { win, view } = current;
+    const topmost = win.isAlwaysOnTop();
+    // If Windows cannot keep the popup on top, it must remain reachable from the taskbar.
+    if (!topmost) win.setSkipTaskbar(false);
+    win.webContents.send('popup-view', { ...view, topmost });
+  }
   function close(id) {
     if (!current || (id && current.id !== id)) return;
     const { win } = current;
@@ -29,7 +36,7 @@ function createPopup({ BrowserWindow, screen }, send) {
     if (dismissed === view.id) return true;
     if (current?.id === view.id) {
       current.view = view;
-      if (current.ready) current.win.webContents.send('popup-view', view);
+      if (current.ready) publish();
       return true;
     }
     close();
@@ -52,9 +59,10 @@ function createPopup({ BrowserWindow, screen }, send) {
     try {
       await win.loadFile(path.join(__dirname, '../popup.html'));
       if (current?.win !== win) return false;
-      current.ready = true;
-      win.webContents.send('popup-view', current.view);
       win.showInactive();
+      if (!win.isAlwaysOnTop()) win.setAlwaysOnTop(true);
+      current.ready = true;
+      publish();
       return true;
     } catch {
       close(id);

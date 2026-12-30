@@ -102,8 +102,27 @@ async function run() {
     popup.setDefaultTimeout(10000);
     await popup.getByText('synthetic reply').waitFor();
     assert.equal(await popup.evaluate(() => 'electronAPI' in window), false);
-    assert.ok(await app.evaluate(({ BrowserWindow }) =>
-      BrowserWindow.getAllWindows().some(win => win.isAlwaysOnTop())));
+    const nativePopup = await app.browserWindow(popup);
+    assert.ok(await nativePopup.evaluate(win => win.isVisible()));
+    if (await nativePopup.evaluate(win => win.isAlwaysOnTop())) {
+      console.log('Native popup topmost PASS');
+    } else {
+      // A separate window checks whether this desktop honors the same OS flag.
+      const available = await app.evaluate(({ BrowserWindow }) => {
+        const probe = new BrowserWindow({ show: false, alwaysOnTop: true });
+        try {
+          probe.showInactive();
+          probe.setAlwaysOnTop(true);
+          return probe.isAlwaysOnTop();
+        } finally {
+          probe.destroy();
+        }
+      });
+      assert.equal(available, false, 'The desktop allows topmost windows, but the popup lost its flag');
+      await popup.getByText('未置顶', { exact: true }).waitFor();
+      console.log('Native topmost unavailable on control window, visible fallback PASS');
+    }
+    await nativePopup.dispose();
     await popup.locator('input').fill('repeat');
     await popup.locator('input').press('Enter');
     await popup.getByText(/repeat/).waitFor();
@@ -132,7 +151,7 @@ async function run() {
     console.log('E2 E4 real OCR engine on generated ECHO image PASS');
 
     const visible = await app.evaluate(({ BrowserWindow }) => {
-      const main = BrowserWindow.getAllWindows().find(win => !win.isAlwaysOnTop());
+      const main = BrowserWindow.getAllWindows().find(win => !win.webContents.getURL().endsWith('/popup.html'));
       main.close();
       const hidden = !main.isVisible();
       globalThis.menu.find(x => x.label === '打开主界面').click();

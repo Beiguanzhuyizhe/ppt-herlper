@@ -11,6 +11,7 @@ function resetTimer() {
 
 const unsubscribe = window.popup.onView(view => {
   id = view.id;
+  element('small').hidden = view.topmost !== false;
   const disabled = view.loading || !view.history.length;
   element('strong').textContent = (view.source === 'ocr' ? 'OCR · ' : '剪贴板 · ') + view.term;
   element('#save').disabled = disabled || view.saved;
