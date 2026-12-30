@@ -7,6 +7,16 @@ export type ModelResult = { success: true; content: string } | {
   code: 'config' | 'http' | 'limit' | 'format' | 'empty' | 'timeout' | 'cancelled' | 'network';
 };
 
+export type Source = 'clipboard' | 'ocr' | 'ppt';
+export type Capture = { text: string; position: { x: number; y: number } };
+export type Lookup = {
+  id: string; term: string; source: Source; course: string; context: string;
+  page?: string; position: Capture['position']; loading: boolean;
+  error?: string; saved: boolean; history: Message[];
+};
+export type PopupView = Pick<Lookup, 'id' | 'term' | 'source' | 'position' | 'loading' | 'error' | 'saved' | 'history'>;
+export type Action = { id: string; kind: 'close' | 'collect' | 'ask'; question?: string };
+
 declare global {
   interface Window {
     electronAPI: {
