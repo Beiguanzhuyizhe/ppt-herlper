@@ -30,7 +30,6 @@ export default function PPTViewer({ openSettings }: { openSettings: () => void }
   const personality = useStore((s) => s.personality);
   const addDictEntry = useStore((s) => s.addDictEntry);
   const dictionary = useStore((s) => s.dictionary);
-  const addXP = useStore((s) => s.addXP);
   const addSession = useStore((s) => s.addSession);
   const hoverDelay = useStore((s) => s.hoverDelay);
 
@@ -109,14 +108,13 @@ export default function PPTViewer({ openSettings }: { openSettings: () => void }
               quizWrong: 0,
             };
             addDictEntry(entry);
-            addXP(10);
           }
         })
         .catch((err) => {
           setPopup((p) => ({ ...p, loading: false, content: '获取解释失败：' + err.message }));
         });
     }, hoverDelay);
-  }, [hasApiKey, dictionary, slides, currentSlide, apiKey, apiProvider, modelName, personality, apiBaseUrl, hoverDelay, addDictEntry, addXP, pptTitle]);
+  }, [hasApiKey, dictionary, slides, currentSlide, apiKey, apiProvider, modelName, personality, apiBaseUrl, hoverDelay, addDictEntry, pptTitle]);
 
   const handleAskFollowUp = useCallback(async () => {
     if (!followUp.trim() || !popup.term || popup.loading) return;
@@ -339,7 +337,6 @@ export default function PPTViewer({ openSettings }: { openSettings: () => void }
                     };
                     addDictEntry(entry);
                     termsLearnedRef.current.add(popup.term.toLowerCase());
-                    addXP(10);
                     message.success('已加入词典');
                   } else {
                     message.info('已在词典中');

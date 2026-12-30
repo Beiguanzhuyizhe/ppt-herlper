@@ -45,7 +45,6 @@ export default function FloatingPopup({ text, position, onClose }: FloatingPopup
   const modelName = useStore((s) => s.modelName);
   const personality = useStore((s) => s.personality);
   const addDictEntry = useStore((s) => s.addDictEntry);
-  const addXP = useStore((s) => s.addXP);
   const addSession = useStore((s) => s.addSession);
   const dictionary = useStore((s) => s.dictionary);
   const clipboardMode = useStore((s) => s.clipboardMode);
@@ -130,7 +129,6 @@ export default function FloatingPopup({ text, position, onClose }: FloatingPopup
       quizWrong: 0,
     };
     addDictEntry(entry);
-    addXP(10);
     addedToDictRef.current = true;
     message.success('已加入词典');
   };

@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { BookOutlined, FilePptOutlined, DashboardOutlined, SettingOutlined, QuestionCircleOutlined, MenuFoldOutlined, MenuUnfoldOutlined } from '@ant-design/icons';
-import { message } from 'antd';
+import { message, Alert } from 'antd';
 import { useStore } from './store/useStore';
 import PageBoundary from './components/PageBoundary';
 import Dashboard from './pages/Dashboard';
-import dayjs from 'dayjs';
 import Dictionary from './pages/Dictionary';
 import PPTViewer from './pages/PPTViewer';
 import QuizPage from './pages/QuizPage';
@@ -35,9 +34,7 @@ export default function App() {
   const clipboardMode = useStore((s) => s.clipboardMode);
   const ocrMode = useStore((s) => s.ocrMode);
   const addDictEntry = useStore((s) => s.addDictEntry);
-  const addXP = useStore((s) => s.addXP);
-  const dictionary = useStore((s) => s.dictionary);
-  const addCourse = useStore((s) => s.addCourse);
+  const storageError = useStore(s => s.storageError);
 
   const [clipPopup, setClipPopup] = useState<ClipPopup | null>(null);
 
@@ -89,19 +86,10 @@ export default function App() {
   useEffect(() => {
     if (!window.electronAPI?.onAddDictEntry) return;
     const cleanup = window.electronAPI.onAddDictEntry(({ term, definition }) => {
-      if (!dictionary.find(d => d.term.toLowerCase() === term.toLowerCase())) {
-        addDictEntry({
-          id: Date.now().toString(), term, definition,
-          context: '', course: '剪贴板',
-          createdAt: dayjs().format('YYYY-MM-DD HH:mm'),
-          timesReviewed: 1, quizCorrect: 0, quizWrong: 0,
-        });
-        addXP(10);
-        addCourse('剪贴板');
-      }
+      addDictEntry({ term, definition, context: '', course: '剪贴板', source: 'clipboard' });
     });
     return cleanup;
-  }, [addDictEntry, addXP, addCourse, dictionary]);
+  }, [addDictEntry]);
 
   const renderPage = () => {
     switch (currentPage) {
@@ -157,6 +145,7 @@ export default function App() {
         {currentPage === 'settings' && returnTo && (
           <button className="return-link" onClick={() => { setCurrentPage(returnTo); setReturnTo(undefined); }}>← 返回原页面</button>
         )}
+        {storageError && <Alert type="warning" message={storageError} showIcon />}
         <PageBoundary key={currentPage}>{renderPage()}</PageBoundary>
 
         {/* Clipboard popup overlay */}

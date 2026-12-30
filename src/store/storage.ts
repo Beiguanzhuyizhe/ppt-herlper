@@ -6,6 +6,7 @@ const config = z.object({
   apiProvider: z.string().default('deepseek'), modelName: z.string().default('deepseek-chat'),
   personality: z.string().default('academic'), hoverDelay: z.number().default(500),
   clipboardMode: z.boolean().default(false), ocrMode: z.boolean().default(false),
+  previousModes: z.object({ clipboard: z.boolean(), ocr: z.boolean() }).optional(),
   sidebarCollapsed: z.boolean().default(false),
 });
 export const defaults = config.parse({});
@@ -46,7 +47,10 @@ export function loadProfile(disk: Disk) {
   }).parse(JSON.parse(original)).state;
   const data = migrateLearning(source);
   // Legacy clipboard monitoring defaulted to on. Require explicit consent after upgrade.
-  const settings = config.parse({ ...source, clipboardMode: false, ocrMode: false });
+  const settings = config.parse({
+    ...source, clipboardMode: false, ocrMode: false,
+    previousModes: original ? { clipboard: source.clipboardMode === true, ocr: source.ocrMode === true } : undefined,
+  });
   const encoded = encodeLearning(data);
   try {
     disk.setItem(keys.stage, encoded);

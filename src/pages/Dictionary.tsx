@@ -4,6 +4,8 @@ import { PlusOutlined, DeleteOutlined, SearchOutlined, ExportOutlined, BookOutli
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useStore, DictEntry } from '../store/useStore';
+import { markdown } from '../learning/dictionary';
+import { encodeLearning } from '../store/storage';
 import dayjs from 'dayjs';
 
 const { TextArea } = Input;
@@ -14,9 +16,7 @@ export default function Dictionary() {
   const courses = useStore((s) => s.courses);
   const addDictEntry = useStore((s) => s.addDictEntry);
   const removeDictEntry = useStore((s) => s.removeDictEntry);
-  const updateDictEntry = useStore((s) => s.updateDictEntry);
-  const addCourse = useStore((s) => s.addCourse);
-  const addXP = useStore((s) => s.addXP);
+  const edit = useStore(s => s.edit);
 
   const [search, setSearch] = useState('');
   const [courseFilter, setCourseFilter] = useState<string>('');
@@ -37,26 +37,23 @@ export default function Dictionary() {
     });
   }, [dictionary, search, courseFilter]);
 
-  const handleAdd = () => {
-    if (!newTerm.trim()) return;
-    if (dictionary.some(d => d.term.toLowerCase() === newTerm.trim().toLowerCase() && d.course === (newCourse.trim() || '未分类'))) {
-      message.info('该课程已收录此词，请编辑原词条');
+  const handleAdd = (distinct = false) => {
+    const result = addDictEntry({
+      term: newTerm, definition: newDef.trim() || '暂无释义',
+      context: newContext.trim(), course: newCourse, source: 'manual',
+    }, distinct);
+    if (result === 'conflict') {
+      Modal.confirm({
+        title: '同一课程已有大小写不同的词条',
+        content: '仅当两个写法含义不同，才单独收录。原词条不会改变。',
+        okText: '单独收录', cancelText: '取消', onOk: () => handleAdd(true),
+      });
       return;
     }
-    const entry: DictEntry = {
-      id: Date.now().toString(),
-      term: newTerm.trim(),
-      definition: newDef.trim() || '暂无释义',
-      context: newContext.trim(),
-      course: newCourse.trim() || '未分类',
-      createdAt: dayjs().format('YYYY-MM-DD HH:mm'),
-      timesReviewed: 0,
-      quizCorrect: 0,
-      quizWrong: 0,
-    };
-    addDictEntry(entry);
-    addXP(10);
-    if (newCourse.trim()) addCourse(newCourse.trim());
+    if (result !== 'created') {
+      message.info(result === 'invalid' ? '请填写词语' : '该课程已收录此词，请编辑原词条');
+      return;
+    }
     setNewTerm('');
     setNewDef('');
     setNewContext('');
@@ -66,23 +63,23 @@ export default function Dictionary() {
 
   const handleEdit = () => {
     if (!editingEntry) return;
-    updateDictEntry(editingEntry.id, editingEntry);
+    if (!edit(editingEntry)) {
+      message.warning('请检查词条是否为空或已存在');
+      return;
+    }
     setEditModalOpen(false);
     message.success('已更新');
   };
 
-  const handleExport = () => {
-    const text = dictionary.map((e) =>
-      `## ${e.term}\n- **释义**: ${e.definition}\n- **课程**: ${e.course}\n- **添加时间**: ${e.createdAt}\n`
-    ).join('\n');
-    const blob = new Blob([text], { type: 'text/markdown' });
+  const handleExport = (backup: boolean) => {
+    const text = backup ? encodeLearning(useStore.getState()) : markdown(dictionary);
+    const blob = new Blob([text], { type: backup ? 'application/json' : 'text/markdown' });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `词典导出_${dayjs().format('YYYY-MM-DD')}.md`;
-    a.click();
-    URL.revokeObjectURL(url);
-    message.success('导出成功');
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${backup ? '学习备份' : '词典'}_${dayjs().format('YYYY-MM-DD')}.${backup ? 'json' : 'md'}`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return (
@@ -90,7 +87,8 @@ export default function Dictionary() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
         <Title level={3} style={{ margin: 0 }}>词典 <Text type="secondary" style={{ fontSize: 14 }}>({dictionary.length} 词条)</Text></Title>
         <Space>
-          <Button icon={<ExportOutlined />} onClick={handleExport} disabled={dictionary.length === 0}>导出</Button>
+          <Button onClick={() => handleExport(true)}>备份学习记录</Button>
+          <Button icon={<ExportOutlined />} onClick={() => handleExport(false)} disabled={dictionary.length === 0}>导出</Button>
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setModalOpen(true)}>添加词条</Button>
         </Space>
       </div>
@@ -136,7 +134,7 @@ export default function Dictionary() {
       )}
 
       {/* Add modal */}
-      <Modal title="添加词条" open={modalOpen} onOk={handleAdd} onCancel={() => setModalOpen(false)} okText="添加" cancelText="取消">
+      <Modal title="添加词条" open={modalOpen} onOk={() => handleAdd()} onCancel={() => setModalOpen(false)} okText="添加" cancelText="取消">
         <Space direction="vertical" style={{ width: '100%' }}>
           <Input placeholder="术语名称" value={newTerm} onChange={(e) => setNewTerm(e.target.value)} />
           <TextArea placeholder="释义（可选，留空则需在悬停时获取）" value={newDef} onChange={(e) => setNewDef(e.target.value)} rows={3} />
