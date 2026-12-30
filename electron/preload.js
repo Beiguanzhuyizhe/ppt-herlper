@@ -1,7 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('electronAPI', {
-  // API calls
+  cancelCall: id => ipcRenderer.invoke('api-cancel', id),
   apiCall: (params) => ipcRenderer.invoke('api-call', params),
 
   // Clipboard / hover

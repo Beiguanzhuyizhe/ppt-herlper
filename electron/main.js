@@ -252,47 +252,9 @@ function stopClipboardMonitor() {
 }
 
 // IPC Handlers
-ipcMain.handle('api-call', async (event, { messages, apiKey, provider, model, baseUrl }) => {
-  try {
-    let url, headers, body;
-
-    if (provider === 'deepseek') {
-      url = (baseUrl || 'https://api.deepseek.com') + '/v1/chat/completions';
-    } else if (provider === 'qwen') {
-      url = (baseUrl || 'https://dashscope.aliyuncs.com/compatible-mode') + '/v1/chat/completions';
-    } else if (provider === 'openai') {
-      url = (baseUrl || 'https://api.openai.com') + '/v1/chat/completions';
-    } else {
-      url = (baseUrl || 'https://api.deepseek.com') + '/v1/chat/completions';
-    }
-
-    headers = {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${apiKey}`,
-    };
-
-    const modelName = model || (provider === 'deepseek' ? 'deepseek-chat' :
-                        provider === 'qwen' ? 'qwen-plus' : 'gpt-4o-mini');
-
-    body = JSON.stringify({
-      model: modelName,
-      messages: messages,
-      temperature: 0.7,
-      max_tokens: 2000,
-    });
-
-    const response = await fetch(url, {
-      method: 'POST',
-      headers,
-      body,
-    });
-
-    const data = await response.json();
-    return { success: true, data };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-});
+const model = require('./model/client').createClient();
+ipcMain.handle('api-call', (event, params) => model.call(params));
+ipcMain.handle('api-cancel', (event, id) => model.cancel(id));
 
 ipcMain.handle('get-cursor-pos', () => {
   return screen.getCursorScreenPoint();
@@ -395,6 +357,7 @@ app.on('window-all-closed', () => {
 });
 
 app.on('before-quit', () => {
+  model.stop();
   app.isQuitting = true;
   stopClipboardMonitor();
 });

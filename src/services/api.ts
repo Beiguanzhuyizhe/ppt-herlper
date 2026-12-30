@@ -1,31 +1,19 @@
 import { parseQuestion } from '../learning/question';
-declare global {
-  interface Window {
-    electronAPI: {
-      apiCall: (params: {
-        messages: { role: string; content: string }[];
-        apiKey: string;
-        provider: string;
-        model: string;
-        baseUrl?: string;
-      }) => Promise<{ success: boolean; data?: any; error?: string }>;
-      getCursorPos: () => Promise<{ x: number; y: number }>;
-      setHoverMode: (active: boolean) => Promise<boolean>;
-      showPopup: (data: { text: string; position?: { x: number; y: number } }) => Promise<boolean>;
-      onClipboardText: (callback: (data: { text: string; position: { x: number; y: number } }) => void) => () => void;
-      onHoverModeChanged: (callback: (active: boolean) => void) => () => void;
-      showSystemPopup: (data: { term: string; contentHtml: string; apiConfig: { apiKey: string; provider: string; model: string; baseUrl: string } }) => Promise<boolean>;
-      takeScreenshot: () => Promise<{
-        dataUrl?: string;
-        displayBounds?: { x: number; y: number; width: number; height: number };
-        cursorPos?: { x: number; y: number };
-        error?: string;
-      }>;
-      startOcr: () => Promise<boolean>;
-      stopOcr: () => Promise<boolean>;
-      onAddDictEntry: (cb: (data: { term: string; definition: string }) => void) => () => void;
-      onOcrWord: (callback: (data: { text: string; position: { x: number; y: number } }) => void) => () => void;
-    };
+import type { Message, ModelRequest } from '../shared/contracts';
+
+async function call(params: Omit<ModelRequest, 'id'>, signal?: AbortSignal) {
+  signal?.throwIfAborted();
+  if (!window.electronAPI?.apiCall) throw new Error('请使用桌面应用连接模型服务');
+  const id = crypto.randomUUID();
+  const cancel = () => { void window.electronAPI.cancelCall(id).catch(() => {}); };
+  signal?.addEventListener('abort', cancel, { once: true });
+  try {
+    const result = await window.electronAPI.apiCall({ ...params, id });
+    signal?.throwIfAborted();
+    if (!result.success) throw new Error(result.error);
+    return result.content;
+  } finally {
+    signal?.removeEventListener('abort', cancel);
   }
 }
 
@@ -47,7 +35,8 @@ export async function explainTerm(
   provider: string,
   model: string,
   personality: string,
-  baseUrl?: string
+  baseUrl?: string,
+  signal?: AbortSignal
 ): Promise<string> {
   const sysPrompt = SYSTEM_PROMPTS[personality] || SYSTEM_PROMPTS.academic;
 
@@ -61,28 +50,18 @@ export async function explainTerm(
     },
   ];
 
-  const result = await window.electronAPI.apiCall({
-    messages,
-    apiKey,
-    provider,
-    model,
-    baseUrl,
-  });
-
-  if (result.success && result.data?.choices?.[0]?.message?.content) {
-    return result.data.choices[0].message.content;
-  }
-  throw new Error(result.error || 'API 调用失败');
+  return call({ messages, apiKey, provider, model, baseUrl }, signal);
 }
 
 export async function askFollowUp(
   question: string,
   term: string,
-  history: { role: string; content: string }[],
+  history: Message[],
   apiKey: string,
   provider: string,
   model: string,
-  baseUrl?: string
+  baseUrl?: string,
+  signal?: AbortSignal
 ): Promise<string> {
   const messages = [
     {
@@ -90,22 +69,12 @@ export async function askFollowUp(
       content:
         '你是一个学习助手。之前已经在解释概念"' + term + '"，现在用户有后续问题，请针对性地回答。回答控制在300字以内。',
     },
-    ...history.slice(-6),
+    ...history.slice(0, 1),
+    ...history.slice(1).slice(-6),
     { role: 'user', content: question },
   ];
 
-  const result = await window.electronAPI.apiCall({
-    messages,
-    apiKey,
-    provider,
-    model,
-    baseUrl,
-  });
-
-  if (result.success && result.data?.choices?.[0]?.message?.content) {
-    return result.data.choices[0].message.content;
-  }
-  throw new Error(result.error || 'API 调用失败');
+  return call({ messages, apiKey, provider, model, baseUrl }, signal);
 }
 
 export async function generateQuiz(
@@ -113,7 +82,8 @@ export async function generateQuiz(
   apiKey: string,
   provider: string,
   model: string,
-  baseUrl?: string
+  baseUrl?: string,
+  signal?: AbortSignal
 ): Promise<{ question: string; options: string[]; correctIndex: number } | null> {
   const termsList = terms.join('、');
   const messages = [
@@ -128,16 +98,5 @@ export async function generateQuiz(
     },
   ];
 
-  const result = await window.electronAPI.apiCall({
-    messages,
-    apiKey,
-    provider,
-    model,
-    baseUrl,
-  });
-
-  if (result.success && result.data?.choices?.[0]?.message?.content) {
-    return parseQuestion(result.data.choices[0].message.content);
-  }
-  return null;
+  return parseQuestion(await call({ messages, apiKey, provider, model, baseUrl }, signal));
 }
