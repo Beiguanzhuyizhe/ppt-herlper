@@ -1,13 +1,13 @@
 import { useToday } from '../learning/useToday';
-import React, { useMemo } from 'react';
-import { Card, Row, Col, Progress, Typography, Divider, List, Tag, Alert } from 'antd';
+import { useMemo } from 'react';
+import { Card, Row, Col, Typography, List, Tag, Alert } from 'antd';
 import { ClockCircleOutlined, BookOutlined, CheckCircleOutlined, FireOutlined, BulbOutlined } from '@ant-design/icons';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 import dayjs from 'dayjs';
 import { useStore } from '../store/useStore';
 import CatCompanion from '../components/CatCompanion';
 
-const { Title, Text, Paragraph } = Typography;
+const { Title, Text } = Typography;
 
 export default function Dashboard() {
   const sessions = useStore((s) => s.sessions);

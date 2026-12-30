@@ -1,6 +1,6 @@
 import type { Mode } from '../shared/contracts';
-import { Card, Form, Input, Select, Slider, Switch, Typography, Divider, Space, Tag, Button, message, Alert } from 'antd';
-import { KeyOutlined, RobotOutlined, ThunderboltOutlined, SmileOutlined, ExperimentOutlined } from '@ant-design/icons';
+import { Card, Form, Input, Select, Slider, Switch, Typography, Space, Tag, Button, message, Alert } from 'antd';
+import { KeyOutlined, ThunderboltOutlined, SmileOutlined, ExperimentOutlined } from '@ant-design/icons';
 import { useStore } from '../store/useStore';
 
 const { Text, Title } = Typography;

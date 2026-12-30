@@ -1,8 +1,9 @@
+import QuizHistory from '../components/QuizHistory';
 import { useState, useEffect, useRef } from 'react';
 import { buildQuiz, type Item } from '../learning/quiz';
 import { useToday } from '../learning/useToday';
-import { Card, Button, Typography, Space, Alert, Progress, Empty, Tag, message, Radio, Spin, Tooltip, Tabs } from 'antd';
-import { ReloadOutlined, TrophyOutlined, CheckCircleFilled, CloseCircleFilled, HistoryOutlined } from '@ant-design/icons';
+import { Card, Button, Typography, Space, Alert, Progress, Empty, Tag, message, Radio, Spin } from 'antd';
+import { ReloadOutlined, TrophyOutlined, CheckCircleFilled, CloseCircleFilled } from '@ant-design/icons';
 import { useStore } from '../store/useStore';
 import { generateQuiz } from '../services/api';
 import CatCompanion from '../components/CatCompanion';
@@ -11,9 +12,6 @@ const { Text, Title } = Typography;
 
 export default function QuizPage({ openSettings }: { openSettings: () => void }) {
   const apiKey = useStore((s) => s.apiKey);
-  const apiProvider = useStore((s) => s.apiProvider);
-  const apiBaseUrl = useStore((s) => s.apiBaseUrl);
-  const modelName = useStore((s) => s.modelName);
   const dictionary = useStore((s) => s.dictionary);
   const submit = useStore(s => s.submit);
   const quizHistory = useStore((s) => s.quizHistory);
@@ -24,7 +22,6 @@ export default function QuizPage({ openSettings }: { openSettings: () => void })
   const [started, setStarted] = useState(false);
 
   const { todayStats: { quizzesCorrect: todayCorrect, quizzesTotal: todayTotal } } = useToday();
-  const wrongAnswers = quizHistory.filter(q => q.userAnswer !== null && q.userAnswer !== q.correctAnswer);
   const [error, setError] = useState('');
   const pending = useRef<AbortController>();
   useEffect(() => () => pending.current?.abort(), []);
@@ -39,8 +36,7 @@ export default function QuizPage({ openSettings }: { openSettings: () => void })
     setError('');
     setQuizzes([]);
     try {
-      const { items, error } = await buildQuiz(dictionary, (target, others, signal) =>
-        generateQuiz(target, others, apiKey, apiProvider, modelName, apiBaseUrl, signal), controller.signal);
+      const { items, error } = await buildQuiz(dictionary, generateQuiz, controller.signal);
       if (controller.signal.aborted) return;
       setQuizzes(items);
       setStarted(items.length > 0);
@@ -172,66 +168,7 @@ export default function QuizPage({ openSettings }: { openSettings: () => void })
         </>
       )}
 
-      {/* Error notebook: correct and wrong answers in separate tabs */}
-      {quizHistory.length > 0 && (
-        <Card size="small" style={{ marginTop: 20 }} title={
-          <Space><HistoryOutlined /><span>错题本</span></Space>
-        }>
-          <Tabs
-            items={[
-              {
-                key: 'wrong',
-                label: <span>做错 ({wrongAnswers.length})</span>,
-                children: (
-                  <div style={{ maxHeight: 300, overflowY: 'auto' }}>
-                    {wrongAnswers.slice().reverse().map((record, i) => (
-                      <div key={i} style={{
-                        padding: '8px 0',
-                        borderBottom: i < wrongAnswers.length - 1 ? '1px solid #f0f0f0' : 'none',
-                      }}>
-                        <Text style={{ fontSize: 13, fontWeight: 500, display: 'block', marginBottom: 4 }}>{record.question}</Text>
-                        <Tag>{record.termId ? dictionary.find(e => e.id === record.termId)?.term ?? '词条已删除' : '未关联'}</Tag>
-                        <Space size={12} wrap>
-                          <Text style={{ fontSize: 12, color: '#ff4d4f' }}>
-                            <CloseCircleFilled /> 你的答案：{record.options[record.userAnswer!]}
-                          </Text>
-                          <Text style={{ fontSize: 12, color: '#52c41a' }}>
-                            <CheckCircleFilled /> 正确答案：{record.options[record.correctAnswer]}
-                          </Text>
-                          <Text style={{ fontSize: 11, color: '#bbb' }}>{record.date}</Text>
-                        </Space>
-                      </div>
-                    ))}
-                  </div>
-                ),
-              },
-              {
-                key: 'correct',
-                label: <span>做对 ({quizHistory.filter(q => q.userAnswer !== null && q.userAnswer === q.correctAnswer).length})</span>,
-                children: (
-                  <div style={{ maxHeight: 300, overflowY: 'auto' }}>
-                    {quizHistory.filter(q => q.userAnswer !== null && q.userAnswer === q.correctAnswer).slice().reverse().map((record, i) => (
-                      <div key={i} style={{
-                        padding: '8px 0',
-                        borderBottom: i < quizHistory.filter(q => q.userAnswer !== null && q.userAnswer === q.correctAnswer).length - 1 ? '1px solid #f0f0f0' : 'none',
-                      }}>
-                        <Text style={{ fontSize: 13, fontWeight: 500, display: 'block', marginBottom: 4 }}>{record.question}</Text>
-                        <Tag>{record.termId ? dictionary.find(e => e.id === record.termId)?.term ?? '词条已删除' : '未关联'}</Tag>
-                        <Space size={12} wrap>
-                          <Text style={{ fontSize: 12, color: '#52c41a' }}>
-                            <CheckCircleFilled /> {record.options[record.correctAnswer]}
-                          </Text>
-                          <Text style={{ fontSize: 11, color: '#bbb' }}>{record.date}</Text>
-                        </Space>
-                      </div>
-                    ))}
-                  </div>
-                ),
-              },
-            ]}
-          />
-        </Card>
-      )}
+      {quizHistory.length > 0 && <QuizHistory entries={dictionary} history={quizHistory} />}
 
       <CatCompanion />
     </div>

@@ -1,203 +1,63 @@
-# 🐱 PPT 课堂助手
+# PPT 课堂助手
 
-> 大学生课堂复习神器：PPT 悬停释义 + 词典管理 + 学习总结 + AI 问答 + 猫猫养成
+Windows 桌面课程项目。打开本地 PPTX，在页面下方悬停词语标签或点击侧栏词语，查看释义、继续追问、收录词条，再用词典生成测验。
 
-## 功能一览
+## 本地运行
 
-| 功能 | 说明 |
-|------|------|
-| 📄 **PPT 悬停释义** | 上传 .pptx 文件，鼠标悬停任意词语 → AI 自动解释 |
-| 📋 **剪贴板模式** | 在任何软件中复制文本（Ctrl+C）→ 自动弹出释义浮窗 |
-| 🔍 **OCR 模式**（试验性） | 鼠标悬停屏幕任意区域 → 截图识别文字 → 弹出解释 |
-| 📚 **词典系统** | 自动收集词条，分类管理，支持搜索/编辑/导出 Markdown |
-| 📊 **今日总结** | 学习时间统计、时间分配饼图、正确率分析 |
-| ❓ **每日测验** | AI 根据词典自动出题，选择题巩固知识 |
-| 🐱 **猫猫养成** | 学习积累 XP 解锁猫猫成长阶段 + 皮肤 |
-| 🤖 **多种性格** | 严谨学术 / 比喻通俗 / 简明扼要 / 苏格拉底 |
-| ⚙️ **多模型支持** | DeepSeek、通义千问、OpenAI 兼容 |
+使用 Windows x64 和 Node.js 22.12 或更高版本。依赖和 Electron 运行时由 npm 安装。
 
-## 系统要求
-
-- **操作系统**: Windows 10 / 11 (x64)
-- **内存**: ≥ 4GB
-- **网络**: 需要连接 API 服务（DeepSeek / 通义千问）
-- **必选**: 有效的 API Key（[DeepSeek](https://platform.deepseek.com/) 或 [通义千问](https://dashscope.aliyun.com/)）
-
-## 快速开始
-
-### 方式一：下载安装包（推荐）
-
-1. 下载 `PPT课堂助手 Setup.exe` 安装包
-2. 双击安装，按提示完成安装
-3. 启动应用 → 进入「设置」页面 → 配置 API Key
-4. 开始使用！
-
-### 方式二：源码运行
-
-```bash
-# 1. 克隆项目
-cd ppt-helper
-
-# 2. 安装依赖（如在中国大陆，使用镜像加速）
-npm install
-
-# 3. 开发模式运行
+```powershell
+git clone https://github.com/Beiguanzhuyizhe/ppt-herlper.git
+Set-Location ppt-herlper
+npm ci
 npm run dev
-
-# 4. 构建生产版本
-npm run build
-
-# 5. 打包为 exe 安装包
-npm run pack
 ```
 
-### 镜像加速（中国大陆用户）
+开发模式使用本机 5173 端口。生产模式先运行 `npm run build`，再运行 `npm start`。`npm run dist` 在 `release/` 中生成 Windows x64 NSIS 安装包，不自动发布。打包需要 electron-builder 的 Windows 工具缓存或下载权限。
 
-```bash
-ELECTRON_MIRROR="https://npmmirror.com/mirrors/electron/" \
-  npm install --registry=https://registry.npmmirror.com
-```
+## 使用与数据范围
 
-## 使用指南
+1. 在设置中填写 API Key，选择 DeepSeek、通义千问或 OpenAI。自定义地址可填服务根地址、`/v1` 地址或完整的兼容对话端点。切换供应商时请同步检查密钥和自定义地址。
+2. 打开 PPT 阅读，选择本地课件。画布、侧栏与词语标签按文件关系表排序，无法确认画布页序时显示文本。课件名沿用第一页首行。没有全文字位置映射，画布本身不支持逐字悬停。
+3. 悬停后，未命中本地词典时，模型会收到目标词和当前页文本。首次有效释义自动收录并获得 10 XP。切页、换词、换文件或关闭释义会取消旧查询。追问保留首轮释义及最近三轮对话。
+4. 在词典中按课程筛选、编辑、删除或手工添加。跨课同名词分开保存，同课重复收录不重复奖励。大小写有不同含义时可手动确认单独收录。词典可导出 Markdown，学习备份 JSON 包含词典、学习时间、测验及成长数据，排除模型配置。分享前请检查课件上下文。
+5. 每轮测验最多 5 题。模型收到目标词、课程、释义和备选词。答对加 15 XP，答错加 5 XP，按题目实例只计一次。旧题缺少关联时保留“未关联”。首页按本地日期分别统计新增、复习、答题和阅读时间。
+6. 剪贴板和 OCR 每次启动均关闭。可从设置或托盘主动开启，关闭主窗口后仍在托盘运行。开启时，复制的文本或光标附近识别的词会用于查询，缓存未命中时将发送给已配置的模型。处理敏感内容前请关闭。OCR 在本机用中英文语言包识别光标所在显示器的图像，识别质量取决于字体、缩放和布局。桌面浮窗仅在点击收录时保存。托盘退出会停止后台任务。
 
-### 1️⃣ 配置 API Key
+## 升级与回退
 
-第一次使用需进入「设置」页面：
-1. 选择 API 提供商（DeepSeek / 通义千问）
-2. 输入你的 API Key
-3. 选择模型（推荐：`deepseek-chat` 或 `qwen-plus`）
-4. 选择回答风格
+- 旧的 `ppt-helper-storage` 原样保留。升级先校验结构，再暂存、读回并校验，最后写入 `ppt-helper-learning-v2`。设置独立保存在 `ppt-helper-settings-v2`。API Key 仍在本机应用配置中以明文存储。不要共享整个应用数据目录。
+- 存储空间不足或数据格式异常时会出现提示并停止后续持久化。请先导出可用学习记录并备份原应用数据，再处理存储问题。旧版本已覆盖或未记录的历史无法恢复。
+- 回退前关闭应用，保留完整的新版用户数据目录副本及学习备份。旧版本只读取旧键，不会自动收到升级后新增的词条和答题。跨版本回写仅在副本中用 `src/store/storage.ts` 的 `rollbackSnapshot` 生成本地旧格式，核对 ID、答题总数、经验和皮肤后再切换。该快照含本机设置，不可作为可分享的学习备份。旧格式无法表达的每日新增及复习计数仍以新版副本为准。
 
-### 2️⃣ PPT 阅读模式
+## 验证
 
-1. 点击「PPT 阅读」→ 上传 .pptx 文件
-2. 鼠标悬停在任意词语上 → 等待延迟时间 → 弹出释义浮窗
-3. 浮窗内可「加入词典」「继续追问」
-4. 右侧底部猫猫图标显示养成进度
+在 Windows 上执行 `npm run check`，依次运行严格类型检查、Node 测试、生产构建、浏览器回归和隔离的 Electron 桌面冒烟。浏览器默认使用 Edge，可选设置环境变量 `PPT_BROWSER=chromium` 并安装对应的 Playwright 浏览器。测试使用合成课件、假模型、合成剪贴板输入与生成的测试图像。桌面测试会检查输入替身，再启用模式。无需真实 API Key。
 
-### 3️⃣ 剪贴板模式
+| 单独验证 | 命令或条件 |
+| --- | --- |
+| 类型与未使用符号 | `npm run typecheck` |
+| 数据迁移、时段、模型和窗口协议 | `npm test` |
+| 生产前端 | `npm run build` 后执行 `npm run test:browser` |
+| 生产桌面 | 完成构建后执行 `npm run test:desktop` |
+| 开发入口 | 单独启动 `npm run dev:renderer`，在另一个终端设置 `PPT_DEV_TEST=1` 后运行桌面测试 |
+| 打包程序 | 设置 `PPT_TEST_EXE` 为生成的应用可执行文件绝对路径，再运行桌面测试 |
 
-1. 在系统托盘右键 → 开启「悬停模式」
-2. 在任何软件（浏览器、PDF阅读器、Word等）中选中文字 → Ctrl+C 复制
-3. 自动弹出释义浮窗
+## 代码地图
 
-### 4️⃣ 词典管理
+| 目录 | 责任 |
+| --- | --- |
+| `electron/main.js`、`electron/windows/` | 启动与退出、主窗口、置顶窗口、托盘 |
+| `electron/capture/`、`electron/ocr-main.js` | 串行调度、开关状态、显示器映射与 OCR |
+| `electron/model/`、`src/shared/` | 模型参数、超时与取消、主进程和页面的消息类型 |
+| `src/reader/`、`src/services/pptParser.ts` | 页索引、画布、侧栏及词语标签 |
+| `src/lookup/`、`src/services/api.ts` | 当前请求、释义、追问及模型消息 |
+| `src/learning/`、`src/store/` | 学习规则、测验、统计、Zustand 与本地迁移 |
+| `tests/` | 用例清单、合成数据及回归测试 |
 
-- 自动收录你在 PPT 中悬停过的词条
-- 支持手动添加、编辑、删除
-- 按课程分类筛选
-- 支持导出为 Markdown 文件
+## 原课程 AI 协作记录
 
-### 5️⃣ 每日测验
-
-- 根据词典中的词条自动生成选择题
-- 答对获得经验值
-- 每日可多次挑战
-
-## 项目结构
-
-```
-ppt-helper/
-├── package.json              # 依赖和脚本
-├── vite.config.ts            # Vite 构建配置
-├── electron/
-│   ├── main.js               # Electron 主进程（窗口、托盘、IPC）
-│   └── preload.js            # 预加载脚本（contextBridge）
-├── src/
-│   ├── index.html            # 入口 HTML
-│   ├── main.tsx              # React 入口
-│   ├── App.tsx               # 主应用组件
-│   ├── store/
-│   │   └── useStore.ts       # zustand 全局状态管理
-│   ├── services/
-│   │   ├── api.ts            # API 调用（DeepSeek/Qwen）
-│   │   ├── dictionary.ts     # 词典服务
-│   │   ├── pptParser.ts      # PPTX 解析
-│   │   └── learningStats.ts  # 学习统计
-│   ├── pages/
-│   │   ├── Dashboard.tsx     # 今日学习总结
-│   │   ├── Dictionary.tsx    # 词典管理
-│   │   ├── PPTViewer.tsx     # PPT 阅读 + 悬停释义
-│   │   ├── QuizPage.tsx      # 每日测验
-│   │   └── Settings.tsx      # 设置
-│   ├── components/
-│   │   ├── CatCompanion.tsx  # 猫猫养成（SVG 线描）
-│   │   └── FloatingPopup.tsx # 全局浮窗组件
-│   └── styles/
-│       └── global.css        # 全局样式
-├── resources/
-│   └── icon.png              # 应用图标
-└── README.md
-```
-
-## 技术栈
-
-| 技术 | 用途 |
-|------|------|
-| Electron 33 | 桌面框架 |
-| React 18 + TypeScript | UI 开发 |
-| Ant Design 5 | UI 组件库 |
-| zustand | 状态管理 |
-| Vite 6 | 构建工具 |
-| jszip | PPTX 文件解析 |
-| recharts | 学习统计图表 |
-| tesseract.js | OCR 文字识别（试验性） |
-| electron-builder | 打包为 exe 安装包 |
-
-## API 配置说明
-
-### DeepSeek
-
-- 官网：[https://platform.deepseek.com/](https://platform.deepseek.com/)
-- API 地址：`https://api.deepseek.com`
-- 模型：`deepseek-chat`（推荐）/ `deepseek-reasoner`
-- 价格：极低，注册即送额度
-
-### 通义千问
-
-- 官网：[https://dashscope.aliyun.com/](https://dashscope.aliyun.com/)
-- API 地址：`https://dashscope.aliyuncs.com/compatible-mode`
-- 模型：`qwen-plus`（推荐）/ `qwen-turbo` / `qwen-max`
-- 价格：有免费额度
-
-## 开发指南
-
-```bash
-# 开发模式（热更新）
-npm run dev
-
-# 仅构建渲染进程
-npm run build:renderer
-
-# 完整构建
-npm run build
-
-# 打包为安装包
-npm run pack
-
-# 打包并发布
-npm run dist
-```
-
-## 常见问题
-
-**Q: 无法下载 Electron？**
-A: 使用镜像：`ELECTRON_MIRROR="https://npmmirror.com/mirrors/electron/" npm install`
-
-**Q: API 调用失败？**
-A: 检查 API Key 是否正确，以及网络是否能访问 API 服务（中国大陆可能需要配置代理）
-
-**Q: PPT 解析不完整？**
-A: 当前版本提取 PPTX 中的文本内容，暂不支持图表/图片的识别。复杂排版的 PPT 可能出现文本顺序偏差。
-
-**Q: OCR 模式不准确？**
-A: OCR 模式为试验性功能，基于 tesseract.js 实现。中英文混合或数学公式场景识别率有限，建议优先使用剪贴板模式和 PPT 内置模式。
-
----
-
-## 🤝 AI 协作记录
-
-本项目是 AI 辅助开发的完整案例，展示了我与 AI 工具从构思到交付的全流程协作。以下是本次合作的核心信息。
+下文保留原课程作业的开发背景、分工与设计过程。运行方式和当前行为以上方说明为准。
 
 ### 一、核心背景
 

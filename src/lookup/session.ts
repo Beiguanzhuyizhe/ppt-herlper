@@ -35,7 +35,7 @@ export function createSession(publish: (value?: Lookup) => void) {
     controller = new AbortController();
     const { signal } = controller;
     active = { ...input, id: crypto.randomUUID(), history: [], saved: false, loading: true };
-    const { dictionary, reviewTerm, apiKey, apiProvider, modelName, personality, apiBaseUrl } = useStore.getState();
+    const { dictionary, reviewTerm, apiKey } = useStore.getState();
     const cached = findTerm(dictionary, input.term, input.course);
     if (cached) {
       reviewTerm(cached.id);
@@ -45,8 +45,7 @@ export function createSession(publish: (value?: Lookup) => void) {
     publish(active);
     try {
       if (!apiKey.trim()) throw new Error('请先在设置中配置 API Key');
-      const content = await explainTerm(input.term, input.context, apiKey, apiProvider, modelName,
-        personality, apiBaseUrl, signal);
+      const content = await explainTerm(input.term, input.context, signal);
       if (signal.aborted) return;
       update({ history: [{ role: 'assistant', content }], loading: false });
       if (input.source === 'ppt') return collect();
@@ -63,10 +62,9 @@ export function createSession(publish: (value?: Lookup) => void) {
     if (action.kind !== 'ask' || active.loading || !active.history.length || !question) return;
     const { signal } = controller;
     const { history, term } = active;
-    const { apiKey, apiProvider, modelName, apiBaseUrl } = useStore.getState();
     update({ loading: true, error: undefined });
     try {
-      const reply = await askFollowUp(question, term, history, apiKey, apiProvider, modelName, apiBaseUrl, signal);
+      const reply = await askFollowUp(question, term, history, signal);
       if (!signal.aborted) update({ loading: false, history: [
         history[0], ...history.slice(1).slice(-4),
         { role: 'user', content: question }, { role: 'assistant', content: reply },

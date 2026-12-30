@@ -15,7 +15,9 @@
     "dist": "npm run build && electron-builder --win --x64 --publish never",
     "test": "tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "test:browser": "tsx tests/browser.ts"
+    "test:browser": "tsx tests/browser.ts",
+    "test:desktop": "node tests/windows.cjs",
+    "check": "npm run typecheck && npm test && npm run build && npm run test:browser && npm run test:desktop"
   },
   "dependencies": {
     "@ant-design/icons": "^5.6.0",
@@ -59,7 +61,8 @@
     "files": [
       "dist/**/*",
       "electron/**/*",
-      "resources/**/*"
+      "resources/**/*",
+      "!node_modules/@tesseract.js-data/*/4.0.0/**/*"
     ],
     "win": {
       "target": [
@@ -71,7 +74,6 @@
         }
       ],
       "icon": "resources/icon.png",
-      "sign": false,
       "signAndEditExecutable": false
     },
     "nsis": {

@@ -1,20 +1,22 @@
+import { useStore } from '../store/useStore';
 import type { DictEntry } from '../learning/data';
 import { parseQuestion } from '../learning/question';
-import type { Message, ModelRequest } from '../shared/contracts';
+import type { Message } from '../shared/contracts';
 
-async function call(params: Omit<ModelRequest, 'id'>, signal?: AbortSignal) {
-  signal?.throwIfAborted();
+async function call(messages: Message[], signal: AbortSignal) {
+  const { apiKey, apiBaseUrl: baseUrl, modelName: model, apiProvider: provider } = useStore.getState();
+  signal.throwIfAborted();
   if (!window.electronAPI?.apiCall) throw new Error('请使用桌面应用连接模型服务');
   const id = crypto.randomUUID();
   const cancel = () => { void window.electronAPI.cancelCall(id).catch(() => {}); };
-  signal?.addEventListener('abort', cancel, { once: true });
+  signal.addEventListener('abort', cancel, { once: true });
   try {
-    const result = await window.electronAPI.apiCall({ ...params, id });
-    signal?.throwIfAborted();
+    const result = await window.electronAPI.apiCall({ messages, apiKey, provider, model, baseUrl, id });
+    signal.throwIfAborted();
     if (!result.success) throw new Error(result.error);
     return result.content;
   } finally {
-    signal?.removeEventListener('abort', cancel);
+    signal.removeEventListener('abort', cancel);
   }
 }
 
@@ -32,13 +34,9 @@ const SYSTEM_PROMPTS: Record<string, string> = {
 export async function explainTerm(
   term: string,
   context: string,
-  apiKey: string,
-  provider: string,
-  model: string,
-  personality: string,
-  baseUrl?: string,
-  signal?: AbortSignal
+  signal: AbortSignal
 ): Promise<string> {
+  const { personality } = useStore.getState();
   const sysPrompt = SYSTEM_PROMPTS[personality] || SYSTEM_PROMPTS.academic;
 
   const messages = [
@@ -51,18 +49,14 @@ export async function explainTerm(
     },
   ];
 
-  return call({ messages, apiKey, provider, model, baseUrl }, signal);
+  return call(messages, signal);
 }
 
 export async function askFollowUp(
   question: string,
   term: string,
   history: Message[],
-  apiKey: string,
-  provider: string,
-  model: string,
-  baseUrl?: string,
-  signal?: AbortSignal
+  signal: AbortSignal
 ): Promise<string> {
   const messages = [
     {
@@ -70,22 +64,17 @@ export async function askFollowUp(
       content:
         '你是一个学习助手。之前已经在解释概念"' + term + '"，现在用户有后续问题，请针对性地回答。回答控制在300字以内。',
     },
-    ...history.slice(0, 1),
-    ...history.slice(1).slice(-6),
+    ...history,
     { role: 'user', content: question },
   ];
 
-  return call({ messages, apiKey, provider, model, baseUrl }, signal);
+  return call(messages, signal);
 }
 
 export async function generateQuiz(
   target: DictEntry,
   terms: string[],
-  apiKey: string,
-  provider: string,
-  model: string,
-  baseUrl?: string,
-  signal?: AbortSignal
+  signal: AbortSignal
 ): Promise<{ question: string; options: string[]; correctIndex: number } | null> {
   const termsList = terms.join('、');
   const messages = [
@@ -100,5 +89,5 @@ export async function generateQuiz(
     },
   ];
 
-  return parseQuestion(await call({ messages, apiKey, provider, model, baseUrl }, signal));
+  return parseQuestion(await call(messages, signal));
 }

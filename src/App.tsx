@@ -3,13 +3,13 @@ import { BookOutlined, FilePptOutlined, DashboardOutlined, SettingOutlined, Ques
 import { message, Alert } from 'antd';
 import { useStore } from './store/useStore';
 import PageBoundary from './components/PageBoundary';
-import Dashboard from './pages/Dashboard';
-import Dictionary from './pages/Dictionary';
-import PPTViewer from './pages/PPTViewer';
-import QuizPage from './pages/QuizPage';
-import Settings from './pages/Settings';
 import FloatingPopup from './components/FloatingPopup';
 
+const Dashboard = React.lazy(() => import('./pages/Dashboard'));
+const PPTViewer = React.lazy(() => import('./pages/PPTViewer'));
+const Dictionary = React.lazy(() => import('./pages/Dictionary'));
+const QuizPage = React.lazy(() => import('./pages/QuizPage'));
+const Settings = React.lazy(() => import('./pages/Settings'));
 type PageKey = 'dashboard' | 'dictionary' | 'ppt' | 'quiz' | 'settings';
 
 const pages: { key: PageKey; label: string; icon: React.ReactNode }[] = [
@@ -93,7 +93,9 @@ export default function App() {
         )}
         {modeError && <Alert type="warning" message={modeError} showIcon />}
         {storageError && <Alert type="warning" message={storageError} showIcon />}
-        <PageBoundary key={currentPage}>{renderPage()}</PageBoundary>
+        <PageBoundary key={currentPage}>
+          <React.Suspense fallback={<div role="status">正在加载…</div>}>{renderPage()}</React.Suspense>
+        </PageBoundary>
 
         <FloatingPopup />
       </div>

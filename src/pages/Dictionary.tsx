@@ -1,6 +1,6 @@
-import React, { useState, useMemo } from 'react';
-import { Card, Input, Button, List, Tag, Empty, Popconfirm, Select, Space, Typography, Modal, message, Row, Col, Tooltip } from 'antd';
-import { PlusOutlined, DeleteOutlined, SearchOutlined, ExportOutlined, BookOutlined, StarFilled } from '@ant-design/icons';
+import { useState, useMemo } from 'react';
+import { Card, Input, Button, Tag, Empty, Popconfirm, Select, Space, Typography, Modal, message, Row, Col, Tooltip } from 'antd';
+import { PlusOutlined, DeleteOutlined, SearchOutlined, ExportOutlined, StarFilled } from '@ant-design/icons';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useStore, DictEntry } from '../store/useStore';
@@ -121,7 +121,7 @@ export default function Dictionary() {
                   <Tag color="blue">{entry.course}</Tag>
                 </div>
                 <div style={{ fontSize: 13, display: 'block', marginBottom: 4, lineHeight: 1.6, color: '#666', maxHeight: 80, overflow: 'hidden' }}>
-                  <ReactMarkdown remarkPlugins={[remarkGfm]}>{entry.definition}</ReactMarkdown>
+                  <ReactMarkdown remarkPlugins={[remarkGfm]} disallowedElements={['img','a']} unwrapDisallowed>{entry.definition}</ReactMarkdown>
                 </div>
                 <div style={{ fontSize: 12, color: '#999' }}>
                   {entry.timesReviewed > 0 && <Tooltip title="复习次数"><StarFilled style={{ color: '#faad14', marginRight: 4 }} />{entry.timesReviewed}</Tooltip>}
@@ -137,7 +137,7 @@ export default function Dictionary() {
       <Modal title="添加词条" open={modalOpen} onOk={() => handleAdd()} onCancel={() => setModalOpen(false)} okText="添加" cancelText="取消">
         <Space direction="vertical" style={{ width: '100%' }}>
           <Input placeholder="术语名称" value={newTerm} onChange={(e) => setNewTerm(e.target.value)} />
-          <TextArea placeholder="释义（可选，留空则需在悬停时获取）" value={newDef} onChange={(e) => setNewDef(e.target.value)} rows={3} />
+          <TextArea placeholder="释义（可选，留空显示暂无释义）" value={newDef} onChange={(e) => setNewDef(e.target.value)} rows={3} />
           <Input placeholder="课程名称（可选）" value={newCourse} onChange={(e) => setNewCourse(e.target.value)} />
           <TextArea placeholder="上下文（可选）" value={newContext} onChange={(e) => setNewContext(e.target.value)} rows={2} />
         </Space>

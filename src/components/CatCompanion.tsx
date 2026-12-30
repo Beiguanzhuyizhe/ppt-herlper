@@ -1,6 +1,6 @@
 import { growth, skinLevels } from '../learning/data';
 import React, { useState } from 'react';
-import { Tooltip, Progress, Tag, Modal, Select, Button, Space, Typography } from 'antd';
+import { Tooltip, Progress, Tag, Modal, Space, Typography } from 'antd';
 import { useStore } from '../store/useStore';
 
 const { Text } = Typography;
