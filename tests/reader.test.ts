@@ -1,3 +1,4 @@
+import JSZip from 'jszip';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DOMParser } from '@xmldom/xmldom';
@@ -35,4 +36,15 @@ test('rejects corrupt input, missing relationships, empty decks and canceled rea
   await assert.rejects(parsePPTX(await deck(['A'], [9])), /对应关系/);
   await assert.rejects(parsePPTX(await deck([])), /没有幻灯片/);
   await assert.rejects(parsePPTX(await deck(), AbortSignal.abort()), { name: 'AbortError' });
+});
+
+test('D2 section metadata cannot introduce phantom slides', async () => {
+  const zip = await JSZip.loadAsync(await deck());
+  const file = 'ppt/presentation.xml';
+  const xml = await zip.file(file)!.async('text');
+  zip.file(file, xml.replace('</p:presentation>', `<p:extLst><p:ext uri="test">
+    <p14:sectionLst xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main">
+      <p14:section><p14:sldIdLst><p14:sldId id="256"/></p14:sldIdLst></p14:section>
+    </p14:sectionLst></p:ext></p:extLst></p:presentation>`));
+  assert.equal((await parsePPTX(await zip.generateAsync({ type: 'arraybuffer' }))).slides.length, 3);
 });

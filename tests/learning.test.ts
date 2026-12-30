@@ -95,3 +95,49 @@ test('level, stage and skin boundaries', () => {
     assert.equal(reward(migrateLearning({}), xp).unlockedSkins.length, i + 2);
   }
 });
+
+test('old numeric strings, duplicate timestamps, malformed data and broken v2 settings', () => {
+  const disk = memory();
+  const original = { ...legacy, dictionary: [entry, { ...entry, term: 'Beta' }],
+    quizHistory: [{ ...legacy.quizHistory[0], correctAnswer: '0' }] };
+  disk.setItem(keys.old, JSON.stringify({ state: original }));
+  const loaded = loadProfile(disk);
+  assert.equal(loaded.quizHistory[0].correctAnswer, 0);
+  assert.equal(new Set(loaded.dictionary.map(e => e.id)).size, 2);
+  disk.setItem(keys.learning, encodeLearning({ ...loaded, totalXP: 150 }));
+  disk.setItem(keys.settings, '{');
+  assert.equal(loadProfile(disk).totalXP, 150);
+  assert.ok('storageError' in loadProfile(disk));
+  disk.setItem(keys.learning, '{');
+  assert.equal(loadProfile(disk).totalXP, 80);
+  assert.ok('storageError' in loadProfile(disk));
+  assert.equal(disk.getItem(keys.learning), '{');
+  disk.removeItem(keys.learning);
+  disk.setItem(keys.old, JSON.stringify({ state: { ...legacy, quizHistory: [...legacy.quizHistory, {}] } }));
+  const recovered = loadProfile(disk);
+  assert.equal(recovered.quizHistory.length, 1);
+  assert.deepEqual(recovered.dictionary, legacy.dictionary);
+  assert.equal(recovered.totalXP, 80);
+  assert.ok('storageError' in recovered);
+  assert.equal(disk.getItem(keys.learning), null);
+});
+
+test('downgrade a copy with added entries, answers, times and skin, keep v2 increments', () => {
+  const disk = memory();
+  disk.setItem(keys.old, old);
+  const original = loadProfile(disk);
+  const created = collectTerm(original, { ...entry, term: 'Beta' });
+  assert.equal(created.kind, 'created');
+  const extra = { ...original, ...created.patch, ...reward(original, 70), activeSkin: 'gold',
+    sessions: readingSegments('Saved', 100000, 105000, [100100]),
+    quizHistory: [...original.quizHistory, { ...original.quizHistory[0], termId: created.entry.id, id: 'later' }],
+    reviews: { '2026-01-01': 3 } };
+  const copy = memory();
+  copy.setItem(keys.old, rollbackSnapshot(extra));
+  const restored = loadProfile(copy);
+  for (const k of ['dictionary','totalXP','sessions','quizHistory','activeSkin','unlockedSkins','apiKey'] as const) {
+    assert.deepEqual(restored[k], extra[k]);
+  }
+  assert.deepEqual(JSON.parse(encodeLearning(extra)).state.reviews, extra.reviews);
+  assert.equal(disk.getItem(keys.old), old);
+});

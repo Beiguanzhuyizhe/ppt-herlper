@@ -39,7 +39,16 @@ export async function parsePPTX(file: File | ArrayBuffer, signal?: AbortSignal) 
   }
 
   const slides: ParsedSlide[] = [];
-  for (const item of Array.from(pres.getElementsByTagNameNS('*', 'sldId'))) {
+  // PowerPoint sections also contain sldId references. Only the presentation's own list defines order.
+  const root = pres.documentElement;
+  const list = Array.from(root.childNodes).find(node =>
+    node.nodeType === 1 && (node as Element).localName === 'sldIdLst' &&
+    (node as Element).namespaceURI === root.namespaceURI);
+  if (!list) throw new Error('课件中没有幻灯片');
+  for (const child of Array.from(list.childNodes)) {
+    if (child.nodeType !== 1) continue;
+    const item = child as Element;
+    if (item.localName !== 'sldId' || item.namespaceURI !== root.namespaceURI) continue;
     signal?.throwIfAborted();
     const id = item.getAttributeNS(relNamespace, 'id') || item.getAttribute('r:id');
     const path = id && paths.get(id);

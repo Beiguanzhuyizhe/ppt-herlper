@@ -11,7 +11,7 @@ export type Source = 'clipboard' | 'ocr' | 'ppt';
 export type Capture = { text: string; position: { x: number; y: number } };
 export type Lookup = {
   id: string; term: string; source: Source; course: string; context: string;
-  page?: string; position: Capture['position']; loading: boolean;
+  documentName?: string; slidePath?: string; position: Capture['position']; loading: boolean;
   error?: string; saved: boolean; history: Message[];
 };
 export type PopupView = Pick<Lookup, 'id' | 'term' | 'source' | 'position' | 'loading' | 'error' | 'saved' | 'history'>;

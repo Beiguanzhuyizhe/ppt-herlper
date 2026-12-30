@@ -38,6 +38,7 @@ export default function Settings() {
     store.setModelName('deepseek-chat');
     store.setPersonality('academic');
     store.setHoverDelay(500);
+    store.setDesktopCourse('');
     store.setApiBaseUrl('');
     const changed = await Promise.all([change('clipboard', false), change('ocr', false)]);
     if (changed.every(Boolean)) message.success('已恢复默认设置');
@@ -124,6 +125,9 @@ export default function Settings() {
 
           <Alert type="info" showIcon style={{ marginBottom: 12 }}
             message="启动时两种模式均关闭。开启后，复制的文字或光标附近识别的词语将发送给配置的模型。关闭主窗口后仍会在托盘运行。" />
+          <Form.Item label="桌面取词所属课程">
+            <Input placeholder="未分类" value={store.desktopCourse} onChange={e => store.setDesktopCourse(e.target.value)} />
+          </Form.Item>
           {store.revision === 0 && store.previousModes && <p>
             上次偏好 · 剪贴板{store.previousModes.clipboard ? '开' : '关'}，OCR {store.previousModes.ocr ? '开' : '关'}。本次需手动开启。
           </p>}

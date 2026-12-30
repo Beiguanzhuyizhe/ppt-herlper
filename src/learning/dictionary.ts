@@ -1,9 +1,13 @@
 import dayjs from 'dayjs';
-import { coursesFor, reward, type DictEntry, type Learning } from './data';
+import { coursesFor, reward, rules, type DictEntry, type Learning } from './data';
 
-export type Submission = Pick<DictEntry, 'term' | 'course' | 'definition' | 'context' | 'source'>;
+export type Submission = Pick<DictEntry, 'term' | 'course' | 'definition' | 'context' | 'source' | 'documentName' | 'slidePath'>;
 const clean = (s: string) => s.trim().replace(/\s+/g, ' ');
 const key = (s: string) => clean(s).toLowerCase();
+
+function identity({ term, course }: Pick<Submission, 'term' | 'course'>) {
+  return { term: term.trim(), course: clean(course) || '未分类' };
+}
 
 export function findTerm(entries: DictEntry[], term: string, course: string, exact = false) {
   const same = entries.filter(d => key(d.course) === key(course) && key(d.term) === key(term));
@@ -11,8 +15,7 @@ export function findTerm(entries: DictEntry[], term: string, course: string, exa
 }
 
 export function collectTerm(state: Learning, input: Submission, distinctCase = false) {
-  const course = clean(input.course) || '未分类';
-  const term = input.term.trim();
+  const { term, course } = identity(input);
   if (!term || !input.definition.trim()) return { kind: 'invalid' as const };
   const existing = findTerm(state.dictionary, term, course, distinctCase);
   if (existing) {
@@ -21,20 +24,23 @@ export function collectTerm(state: Learning, input: Submission, distinctCase = f
   const now = dayjs();
   const date = now.format('YYYY-MM-DD');
   const entry: DictEntry = {
-    ...input, course, term, id: crypto.randomUUID(), createdAt: now.format('YYYY-MM-DD HH:mm'),
+    course, term, id: crypto.randomUUID(), createdAt: now.format('YYYY-MM-DD HH:mm'),
+    definition: input.definition, context: input.context,
     timesReviewed: 0, quizCorrect: 0, quizWrong: 0,
   };
+  if (input.source) entry.source = input.source;
+  if (input.documentName) entry.documentName = input.documentName;
+  if (input.slidePath) entry.slidePath = input.slidePath;
   const patch = {
     dictionary: [...state.dictionary, entry], courses: coursesFor([entry], state.courses),
     additions: { ...state.additions, [date]: (state.additions[date] ?? 0) + 1 },
-    ...reward(state, 10),
+    ...reward(state, rules.newTerm),
   };
   return { kind: 'created' as const, entry, patch };
 }
 
 export function editEntry(state: Learning, next: DictEntry) {
-  const course = clean(next.course) || '未分类';
-  const term = next.term.trim();
+  const { term, course } = identity(next);
   if (!term || !next.definition.trim() || !state.dictionary.some(d => d.id === next.id)) return;
   const others = state.dictionary.filter(d => d.id !== next.id);
   if (findTerm(others, term, course, true)) return;

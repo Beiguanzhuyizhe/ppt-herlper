@@ -26,7 +26,7 @@ export async function openDeck(file: File, signal: AbortSignal) {
   let queue = Promise.resolve();
   let disposed = false;
   return {
-    ...pageIndex, fallback, documentId: crypto.randomUUID(),
+    ...pageIndex, fallback, documentName: file.name, documentId: crypto.randomUUID(),
     render(index: number, canvas: HTMLCanvasElement) {
       // The renderer is stateful. Serialize paints and never reuse a previous page's surface.
       const task = queue.then(async () => {

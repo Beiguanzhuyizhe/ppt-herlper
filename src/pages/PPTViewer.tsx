@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo, type MouseEvent as ReactMouse } from 'react';
-import { Upload, Button, Card, Typography, Spin, Space, Tag, Tooltip, Empty, Alert, Collapse } from 'antd';
+import { Upload, Button, Card, Typography, Spin, Space, Tag, Tooltip, Empty, Alert, Input, Collapse } from 'antd';
 import { UploadOutlined, LeftOutlined, RightOutlined, FileTextOutlined } from '@ant-design/icons';
 import { useDeck } from '../reader/useDeck';
 import PageCanvas from '../reader/PageCanvas';
@@ -18,13 +18,15 @@ export default function PPTViewer({ openSettings }: { openSettings: () => void }
   const { deck, index: currentSlide, setIndex, select: handleFile, close, error, loading } = useDeck();
   const slides = deck?.slides ?? [];
   const pptTitle = deck?.title ?? '';
+  const [courseName, setCourseName] = useState('');
+  const course = courseName || pptTitle;
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const hoverTimer = useRef<ReturnType<typeof setTimeout>>();
   const { session, view } = useLookup();
   const page = deck ? deck.documentId + '/' + currentSlide : '';
   const pageText = slides[currentSlide]?.plainText ?? '';
   const slideWords = useMemo(() => candidates(pageText), [pageText]);
-  const markAddition = useReading(pptTitle, page);
+  const markAddition = useReading(course, page);
 
   function dismiss() {
     clearTimeout(hoverTimer.current);
@@ -38,7 +40,11 @@ export default function PPTViewer({ openSettings }: { openSettings: () => void }
     dismiss();
     const position = { x: event.clientX, y: event.clientY };
     hoverTimer.current = setTimeout(async () => {
-      const result = await session.start({ term, position, source: 'ppt', course: pptTitle, page, context: pageText });
+      if (document.hidden) return;
+      const result = await session.start({
+        term, position, source: 'ppt', course, context: pageText,
+        documentName: deck?.documentName, slidePath: slides[currentSlide]?.path,
+      });
       if (result === 'created') markAddition();
     }, hoverDelay);
   }
@@ -46,9 +52,12 @@ export default function PPTViewer({ openSettings }: { openSettings: () => void }
     const outside = (event: MouseEvent) => {
       if (!(event.target instanceof Element && event.target.closest('.hover-popup'))) dismiss();
     };
+    const onVisibility = () => { if (document.hidden) dismiss(); };
+    document.addEventListener('visibilitychange', onVisibility);
     document.addEventListener('mousedown', outside);
     return () => {
       clearTimeout(hoverTimer.current);
+      document.removeEventListener('visibilitychange', onVisibility);
       document.removeEventListener('mousedown', outside);
     };
   }, [session]);
@@ -87,6 +96,12 @@ export default function PPTViewer({ openSettings }: { openSettings: () => void }
               <Title level={4} style={{ margin: 0 }}>{pptTitle || 'PPT 阅读'}</Title>
               <Space size={8}>
                 <Text type="secondary">第 {currentSlide + 1} / {slides.length} 页</Text>
+                <Input size="small" aria-label="课件所属课程" prefix="课程" style={{ width: 190 }}
+                  key={deck.documentId} defaultValue={course} onBlur={e => {
+                    dismiss();
+                    setCourseName(e.target.value.trim());
+                    e.target.value = e.target.value.trim() || pptTitle;
+                  }} onPressEnter={e => e.currentTarget.blur()} />
               </Space>
             </div>
             <Space>
@@ -97,6 +112,7 @@ export default function PPTViewer({ openSettings }: { openSettings: () => void }
               <Button icon={<RightOutlined />} onClick={() => handleSlideChange(Math.min(slides.length - 1, currentSlide + 1))} disabled={currentSlide === slides.length - 1}>下一页</Button>
               <Button icon={<UploadOutlined />} onClick={() => {
                 dismiss();
+                setCourseName('');
                 close();
               }}>更换PPT</Button>
             </Space>
@@ -147,7 +163,7 @@ export default function PPTViewer({ openSettings }: { openSettings: () => void }
               />
             </div>
 
-            {sidebarOpen && <Annotations course={pptTitle} text={pageText}
+            {sidebarOpen && <Annotations course={course} text={pageText}
               handleWordHover={handleWordHover} onClose={() => setSidebarOpen(false)} />}
           </div>
         </>

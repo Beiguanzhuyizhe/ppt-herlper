@@ -1,4 +1,4 @@
-import { useToday } from '../learning/useToday';
+import { useToday } from '../store/useToday';
 import { useMemo } from 'react';
 import { Card, Row, Col, Typography, List, Tag, Alert } from 'antd';
 import { ClockCircleOutlined, BookOutlined, CheckCircleOutlined, FireOutlined, BulbOutlined } from '@ant-design/icons';
@@ -47,8 +47,7 @@ export default function Dashboard() {
   const recentQuiz = quizHistory.filter((q) => q.date === today).slice(-5).reverse();
 
   // Need-review terms (low quiz accuracy)
-  const needReview = dictionary.filter((d) => d.quizWrong > 0)
-    .sort((a, b) => b.quizWrong / (b.quizWrong + b.quizCorrect) - a.quizWrong / (a.quizWrong + a.quizCorrect)).slice(0, 5);
+  const needReview = dictionary.filter(d => d.quizWrong > d.quizCorrect).slice(0, 5);
 
   return (
     <div style={{ maxWidth: 1000, margin: '0 auto' }}>

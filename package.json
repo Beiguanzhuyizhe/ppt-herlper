@@ -5,7 +5,7 @@
   "description": "PPT课堂助手 — 悬停释义、词典管理、学习总结",
   "main": "electron/main.js",
   "scripts": {
-    "dev:renderer": "vite",
+    "dev:renderer": "node scripts/prepare-ocr.js && vite",
     "dev:electron": "wait-on http://localhost:5173 && cross-env NODE_ENV=development electron .",
     "dev": "concurrently \"npm run dev:renderer\" \"npm run dev:electron\"",
     "build:renderer": "vite build",
@@ -62,7 +62,7 @@
       "dist/**/*",
       "electron/**/*",
       "resources/**/*",
-      "!node_modules/@tesseract.js-data/*/4.0.0/**/*"
+      "!node_modules/@tesseract.js-data/**/*"
     ],
     "win": {
       "target": [
@@ -85,7 +85,10 @@
       ],
       "shortcutName": "PPT课堂助手",
       "uninstallDisplayName": "PPT课堂助手"
-    }
+    },
+    "asarUnpack": [
+      "dist/ocr/**/*"
+    ]
   },
   "engines": {
     "node": ">=22.12"

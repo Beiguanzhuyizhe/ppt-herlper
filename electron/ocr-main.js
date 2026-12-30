@@ -1,4 +1,4 @@
-const fs = require('fs');
+const path = require('path');
 
 function nearestWord(words, cursor, bounds, size) {
   if (!size.width || !size.height) return '';
@@ -17,12 +17,17 @@ function nearestWord(words, cursor, bounds, size) {
 
 async function recognize(image) {
   const { createWorker } = require('tesseract.js');
-  const languages = ['chi_sim', 'eng'].map(code => ({
-    code,
-    data: fs.readFileSync(require.resolve('@tesseract.js-data/' + code +
-      '/4.0.0_best_int/' + code + '.traineddata.gz')),
-  }));
-  const worker = await createWorker(languages, 1, { cacheMethod: 'none' });
+  // In Electron v5 treats langPath as a URL. Supply unpacked local files via its read-only cache.
+  const cachePath = path.resolve(__dirname, '../dist/ocr').replace(/app\.asar([\\/])/, 'app.asar.unpacked$1');
+  for (const code of ['chi_sim', 'eng']) {
+    await require('fs').promises.access(path.join(cachePath, code + '.traineddata'));
+  }
+  // v5 forwards initialization errors through errorHandler before a worker is returned.
+  const worker = await new Promise((resolve, reject) => {
+    createWorker('chi_sim+eng', 1, {
+      cacheMethod: 'readOnly', cachePath, errorHandler: reject,
+    }).then(resolve, reject);
+  });
   try {
     return (await worker.recognize(image)).data.words;
   } finally {

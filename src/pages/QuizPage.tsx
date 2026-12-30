@@ -1,7 +1,8 @@
+import { rules } from '../learning/data';
 import QuizHistory from '../components/QuizHistory';
 import { useState, useEffect, useRef } from 'react';
 import { buildQuiz, type Item } from '../learning/quiz';
-import { useToday } from '../learning/useToday';
+import { useToday } from '../store/useToday';
 import { Card, Button, Typography, Space, Alert, Progress, Empty, Tag, message, Radio, Spin } from 'antd';
 import { ReloadOutlined, TrophyOutlined, CheckCircleFilled, CloseCircleFilled } from '@ant-design/icons';
 import { useStore } from '../store/useStore';
@@ -55,7 +56,7 @@ export default function QuizPage({ openSettings }: { openSettings: () => void })
     const item = quizzes[index];
     if (!submit(item, option)) return;
     setQuizzes(previous => previous.map(q => q.id === item.id ? { ...q, selectedIndex: option, answered: true } : q));
-    if (option === item.correctIndex) message.success('回答正确！+15 XP');
+    if (option === item.correctIndex) message.success(`回答正确！+${rules.correct} XP`);
     else message.info(`回答错误，正确答案是 ${item.options[item.correctIndex]}`);
   }
 
@@ -86,14 +87,14 @@ export default function QuizPage({ openSettings }: { openSettings: () => void })
       </div>
 
       {error && <Alert showIcon style={{ marginBottom: 12 }} type="warning"
-        message={`生成 ${quizzes.length}/5 题。${error}`}
+        message={`生成 ${quizzes.length}/${rules.quizSize} 题。${error}`}
         action={<Button onClick={startQuiz}>重新生成</Button>} />}
       {!started ? (
         <Card style={{ textAlign: 'center', padding: '60px 20px' }}>
           <div style={{ fontSize: 48, marginBottom: 16 }}>📝</div>
           <Title level={4}>准备好了吗？</Title>
           <Text type="secondary" style={{ display: 'block', marginBottom: 20 }}>
-            将根据词典中的词条生成 5 道选择题，答对可获得经验值！
+            将根据词典中的词条生成 {rules.quizSize} 道选择题，答对可获得经验值！
           </Text>
           <Button type="primary" size="large" onClick={startQuiz} loading={loading}>
             开始测验

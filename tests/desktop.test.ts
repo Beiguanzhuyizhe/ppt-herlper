@@ -68,3 +68,28 @@ test('preloads register paired listeners and remove only their own subscriptions
     vm.runInNewContext(fs.readFileSync(`electron/${file}.js`, 'utf8'), { require: () => ({ contextBridge, ipcRenderer }) });
   }
 });
+
+test('inactive system popup expires after two minutes, inactivity reset and close use the current ID', () => {
+  let render!: (view: unknown) => void;
+  let timeout!: () => void;
+  const actions: string[] = [];
+  const listeners: Record<string, () => void> = {};
+  const window = {
+    popup: {
+      onView(fn: typeof render) { render = fn; return () => {}; },
+      act(action: unknown) { actions.push(JSON.stringify(action)); },
+    },
+    addEventListener(name: string, fn: () => void) { listeners[name] = fn; },
+  };
+  vm.runInNewContext(fs.readFileSync('electron/popup.js', 'utf8'), {
+    window, document: { querySelector: () => ({}) },
+    setTimeout(fn: () => void, ms: number) { assert.equal(ms, 120000); timeout = fn; },
+    clearTimeout() {},
+  });
+  render({ id: 'current', history: [] });
+  const initial = timeout;
+  listeners.keydown();
+  assert.notEqual(timeout, initial);
+  timeout();
+  assert.deepEqual(actions.map(a => JSON.parse(a)), [{ id: 'current', kind: 'close' }]);
+});

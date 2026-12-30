@@ -3,7 +3,7 @@ import { findTerm } from '../learning/dictionary';
 import { useStore } from '../store/useStore';
 import type { Action, Lookup } from '../shared/contracts';
 
-type Input = Pick<Lookup, 'source' | 'term' | 'course' | 'context' | 'page' | 'position'>;
+type Input = Pick<Lookup, 'source' | 'term' | 'course' | 'context' | 'documentName' | 'slidePath' | 'position'>;
 
 export function createSession(publish: (value?: Lookup) => void) {
   let active: Lookup | undefined;
@@ -24,7 +24,8 @@ export function createSession(publish: (value?: Lookup) => void) {
     if (!active || active.loading || active.saved || !active.history[0]) return;
     const { term, course, context, source } = active;
     const result = useStore.getState().addDictEntry({
-      term, course, context, source, definition: active.history[0].content,
+      term, course, context, source, documentName: active.documentName, slidePath: active.slidePath,
+      definition: active.history[0].content,
     });
     if (result !== 'invalid') update({ saved: true });
     return result;

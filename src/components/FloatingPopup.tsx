@@ -15,7 +15,7 @@ export default function FloatingPopup() {
       const enabled = source === 'ocr' ? state.ocrMode : state.clipboardMode;
       if (!enabled || text.trim().length < 2) return;
       void session.start({
-        term: text.trim(), source, position, course: source === 'ocr' ? 'OCR' : '剪贴板', context: '',
+        term: text.trim(), source, position, course: state.desktopCourse.trim() || '未分类', context: '',
       });
     };
     const unsub = [

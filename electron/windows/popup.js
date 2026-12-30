@@ -11,10 +11,11 @@ function popupBounds(position, area) {
 }
 
 function createPopup({ BrowserWindow, screen }, send) {
-  let current;
+  let current, dismissed;
   function close(id) {
     if (!current || (id && current.id !== id)) return;
     const { win } = current;
+    dismissed = current.id;
     current = undefined;
     if (!win.isDestroyed()) win.destroy();
   }
@@ -25,6 +26,7 @@ function createPopup({ BrowserWindow, screen }, send) {
     send('popup-action', data);
   }
   async function show(view) {
+    if (dismissed === view.id) return true;
     if (current?.id === view.id) {
       current.view = view;
       if (current.ready) current.win.webContents.send('popup-view', view);
@@ -43,6 +45,7 @@ function createPopup({ BrowserWindow, screen }, send) {
     current = { win, id, view, ready: false };
     win.on('closed', () => {
       if (current?.win !== win) return;
+      dismissed = id;
       current = undefined;
       send('popup-action', { id, kind: 'close' });
     });

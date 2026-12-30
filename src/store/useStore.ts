@@ -15,6 +15,7 @@ interface State extends Learning, Settings {
   setApiBaseUrl(value: string): void;
   setModelName(value: string): void;
   setPersonality(value: string): void;
+  setDesktopCourse(value: string): void;
   setHoverDelay(value: number): void;
   revision: number;
   modeError?: string;
@@ -48,6 +49,7 @@ export const useStore = create<State>((set, get) => ({
   setApiBaseUrl: apiBaseUrl => set({ apiBaseUrl }),
   setModelName: modelName => set({ modelName }),
   setPersonality: personality => set({ personality }),
+  setDesktopCourse: desktopCourse => set({ desktopCourse }),
   setHoverDelay: hoverDelay => set({ hoverDelay }),
   revision: -1, clipboardMode: false, ocrMode: false,
   receiveModes({ clipboard, ocr, revision, error }) {

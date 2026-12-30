@@ -16,11 +16,25 @@ async function run() {
     env: { ...process.env, NODE_ENV: dev ? 'development' : 'production', APPDATA: tmp, LOCALAPPDATA: tmp },
     timeout: 30000,
   };
+  const server = require('node:http').createServer((req, res) => {
+    req.resume();
+    if (req.url !== '/v1/chat/completions' || req.headers.authorization !== 'Bearer test-only') {
+      res.writeHead(400).end();
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ choices: [{ message: { content: 'synthetic reply' } }] }));
+  });
   let app;
   try {
+    await new Promise((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(0, '127.0.0.1', resolve);
+    });
+    const endpoint = 'http://127.0.0.1:' + server.address().port;
     app = await _electron.launch(options);
-    app.process().stderr.on('data', chunk => {
-      if (String(chunk).includes('Error')) console.error(String(chunk).slice(-450));
+    await app.evaluate(({ dialog }) => {
+      dialog.showErrorBox = title => console.error('Desktop test error', title);
     });
     const page = await app.firstWindow();
     page.setDefaultTimeout(15000);
@@ -55,12 +69,10 @@ async function run() {
       }));
       let text = '';
       const readText = () => text;
-      const respond = async () => Response.json({ choices: [{ message: { content: 'synthetic reply' } }] });
       const build = Menu.buildFromTemplate.bind(Menu);
       Object.defineProperty(clipboard, 'readText', { configurable: true, value: readText });
       Object.defineProperty(desktopCapturer, 'getSources', { configurable: true, value: sources });
-      globalThis.fetch = respond;
-      if (clipboard.readText !== readText || desktopCapturer.getSources !== sources || globalThis.fetch !== respond) {
+      if (clipboard.readText !== readText || desktopCapturer.getSources !== sources) {
         throw Error('Synthetic inputs unavailable');
       }
       Menu.buildFromTemplate = template => {
@@ -72,8 +84,16 @@ async function run() {
     }, image);
     console.log('Display scale factors', displays);
     await page.locator('.app-sidebar').getByText('设置', { exact: true }).click();
+    await page.getByPlaceholder('留空使用默认地址').fill(endpoint);
     await page.getByPlaceholder('输入你的 API Key').fill('test-only');
+    assert.equal(await page.evaluate(() =>
+      JSON.parse(localStorage.getItem('ppt-helper-settings-v2')).apiBaseUrl), endpoint);
+    const probe = await page.evaluate(baseUrl => window.electronAPI.apiCall({
+      id: 'check-local', apiKey: 'test-only', provider: 'deepseek', model: 'stub', baseUrl, messages: [],
+    }), endpoint);
+    assert.deepEqual(probe, { success: true, content: 'synthetic reply' });
     const switches = page.getByRole('switch');
+    await page.getByPlaceholder('未分类').fill('Synthetic course');
     await switches.first().click();
     await page.waitForFunction(async () => (await window.electronAPI.getModes()).clipboard);
     const next = app.waitForEvent('window', { timeout: 12000 });
@@ -93,7 +113,7 @@ async function run() {
     await app.evaluate(() => globalThis.menu.find(x => x.label?.startsWith('剪贴板模式')).click());
     await page.locator('[role=switch][aria-checked=false]').nth(1).waitFor();
     assert.equal((await modes()).clipboard, false);
-    console.log('E1 E3 IPC, popup, follow-up, click, tray sync PASS');
+    console.log('E1 IPC, popup, follow-up, click, tray sync PASS');
 
     const ocrWindow = app.waitForEvent('window', { timeout: 25000 });
     await switches.nth(1).click();
@@ -107,6 +127,7 @@ async function run() {
     const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('ppt-helper-learning-v2')).state);
     const data = await saved();
     assert.deepEqual(data.dictionary.map(e => e.source), ['clipboard','ocr']);
+    assert.ok(data.dictionary.every(e => e.course === 'Synthetic course'));
     assert.equal(data.totalXP, 20);
     console.log('E2 E4 real OCR engine on generated ECHO image PASS');
 
@@ -128,8 +149,16 @@ async function run() {
     assert.equal(await restarted.evaluate(async () => (await window.electronAPI.getModes()).clipboard), false);
     console.log('Tray hide, restore, quit and persisted restart PASS');
   } finally {
-    if (app) await app.close().catch(() => {});
-    if (path.dirname(fs.realpathSync(tmp)) === root && path.basename(tmp).startsWith('ppt-smoke-')) {
+    server.close();
+    if (app) {
+      // The process belongs to this test launch and its isolated user-data directory only.
+      const child = app.process();
+      const stop = setTimeout(() => { if (child.exitCode === null) child.kill(); }, 6000);
+      await app.close().catch(() => {});
+      clearTimeout(stop);
+    }
+    const parent = path.dirname(fs.realpathSync(tmp));
+    if (path.relative(root, parent) === '' && path.basename(tmp).startsWith('ppt-smoke-')) {
       fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 6, retryDelay: 250 });
     }
   }

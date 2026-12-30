@@ -144,7 +144,10 @@ async function run() {
     const data = await state();
     assert.equal(data.totalXP, 110);
     assert.deepEqual(data.sessions.slice(0,2).map(s => s.termsLearned), [2,1]);
-    assert.equal(data.dictionary.find(e => e.term === 'Echo')?.timesReviewed, 1);
+    const echo = data.dictionary.find(e => e.term === 'Echo');
+    assert.equal(echo?.timesReviewed, 1);
+    assert.equal(echo?.documentName, 'fixture.pptx');
+    assert.equal(echo?.slidePath, 'ppt/slides/slide3.xml');
     assert.ok(data.courses.includes('Echo Foxtrot'));
     assert.ok(!JSON.stringify(data).includes('stale'));
     assert.equal(data.dictionary[0].quizWrong, 2);
@@ -174,6 +177,38 @@ async function run() {
     await page.reload();
     await page.locator('.app-sidebar').waitFor();
     assert.deepEqual(await state(), answered);
+    await nav('PPT 阅读');
+    const cases = [
+      { texts: labels, word: 'Alpha', index: 0 },
+      { texts: ['First & Second\nThird < Fourth'], word: 'First', index: 0 },
+      { texts: Array.from({ length: 201 }, (_, i) => 'Topic' + (i+1)), word: 'Topic201', index: 200 },
+    ];
+    for (const { texts, word, index } of cases) {
+      await page.evaluate(() => { window.painted.length = 0; });
+      await upload(await deck(texts));
+      await words.first().waitFor();
+      assert.equal(await page.locator('.ppt-viewer h4').innerText(), texts[0].split('\n')[0]);
+      if (index) {
+        await page.getByText('下一页').evaluate(async (button, count) => {
+          for (let i = 0; i < count; i++) {
+            (button as HTMLElement).click();
+            await new Promise(resolve => setTimeout(resolve, 0));
+          }
+        }, index);
+      }
+      await page.locator(`canvas[aria-label="幻灯片 ${index + 1}"]`).waitFor();
+      assert.ok((await page.evaluate(() => window.painted.join(''))).includes(word));
+      assert.equal(await words.first().innerText(), word);
+      if (word === 'First') assert.deepEqual(await words.allInnerTexts(), ['First','Second','Third','Fourth']);
+      const n = await page.evaluate(() => window.requests.length);
+      await hover(word);
+      await request(n);
+      assert.ok((await page.evaluate(i => window.requests[i].messages.at(-1)!.content, n)).includes(texts[index]));
+      await page.getByText('更换PPT').click();
+      await resolve(n, 'late');
+    }
+    assert.equal((await state()).totalXP, 115);
+    console.log('D1 D3 D4 ordinary, special characters and 201st page cross-layer PASS');
     assert.deepEqual(errors, []);
     console.log('Q1 Q2 empty, partial, retry, answer and restart PASS');
   } catch (e) {

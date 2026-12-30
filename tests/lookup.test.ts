@@ -10,7 +10,7 @@ const api = {
   cancelCall: async () => {},
 };
 const target = { course: 'Echo', source: 'ppt' as const, context: 'Echo Foxtrot',
-  page: 'deck/1', term: 'Echo', position: { x: 0, y: 0 } };
+  documentName: 'deck.pptx', slidePath: 'slide1.xml', term: 'Echo', position: { x: 0, y: 0 } };
 const ok = (content: string) => ({ success: true as const, content });
 
 test('L1 L2 E2 E3 superseded responses, errors and popup actions never affect the next session', async () => {
@@ -62,4 +62,21 @@ test('L1 L2 E2 E3 superseded responses, errors and popup actions never affect th
   await reader.start({ ...target, term: 'Foxtrot' });
   assert.equal(useStore.getState().dictionary[0].timesReviewed, 1);
   assert.equal(useStore.getState().totalXP, 20);
+});
+
+test('E3 the latest clipboard request owns the popup and its manual collection', async () => {
+  useStore.getState().setApiKey('test-only');
+  Object.assign(globalThis, { window: { electronAPI: api }, localStorage: { setItem() {} } });
+  const desktop = createSession(() => {});
+  const input = { ...target, source: 'clipboard' as const, course: 'Science' };
+  const first = desktop.start({ ...input, term: 'Alpha' });
+  const last = desktop.start({ ...input, term: 'Beta' });
+  pending.at(-1)!.resolve(ok('new'));
+  await last;
+  pending.at(-2)!.resolve(ok('late'));
+  await first;
+  assert.deepEqual(desktop.current()?.history, [{ role: 'assistant', content: 'new' }]);
+  await desktop.act({ kind: 'collect', id: desktop.current()!.id });
+  assert.equal(useStore.getState().dictionary.at(-1)?.term, 'Beta');
+  assert.equal(useStore.getState().dictionary.at(-1)?.course, 'Science');
 });

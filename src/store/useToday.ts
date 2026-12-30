@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import dayjs from 'dayjs';
-import { useStore } from '../store/useStore';
-import { summary } from './data';
+import { useStore } from './useStore';
+import { summary } from '../learning/data';
 
 export function useToday() {
   const state = useStore();

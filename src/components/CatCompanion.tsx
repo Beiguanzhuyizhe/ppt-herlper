@@ -1,4 +1,4 @@
-import { growth, skinLevels } from '../learning/data';
+import { growth, rules, skinLevels } from '../learning/data';
 import React, { useState } from 'react';
 import { Tooltip, Progress, Tag, Modal, Space, Typography } from 'antd';
 import { useStore } from '../store/useStore';
@@ -257,9 +257,9 @@ export default function CatCompanion() {
         </div>
 
         <div style={{ fontSize: 12, color: '#999' }}>
-          <p>• 学习新词条 +10 XP</p>
-          <p>• 答对测验 +15 XP</p>
-          <p>• 答错测验 +5 XP</p>
+          <p>• 学习新词条 +{rules.newTerm} XP</p>
+          <p>• 答对测验 +{rules.correct} XP</p>
+          <p>• 答错测验 +{rules.wrong} XP</p>
           <p>• {skinLevels.red} XP 解锁小红</p>
           <p>• {skinLevels.gold} XP 解锁土豪金</p>
           <p>• {skinLevels.rainbow} XP 解锁彩虹</p>

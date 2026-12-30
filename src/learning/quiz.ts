@@ -1,4 +1,4 @@
-import { reward, type DictEntry, type Learning, type QuizRecord } from './data';
+import { reward, rules, type DictEntry, type Learning, type QuizRecord } from './data';
 import type { Question } from './question';
 
 export type Item = Question & { id: string; termId: string; selectedIndex: number | null; answered: boolean };
@@ -12,7 +12,7 @@ export async function buildQuiz(entries: DictEntry[], generate: Generate, signal
     [pool[i], pool[j]] = [pool[j], pool[i]];
   }
   let error = '';
-  for (let i = 0; pool.length && i < 5; i++) {
+  for (let i = 0; pool.length && i < rules.quizSize; i++) {
     signal.throwIfAborted();
     const entry = pool[i % pool.length];
     const others = pool.filter(e => e.term !== entry.term).slice(0, 3).map(e => e.term);
@@ -41,6 +41,6 @@ export function answer(state: Learning, item: Item, selected: number, date: stri
   return {
     dictionary: state.dictionary.map(entry => entry.id === termId ? { ...entry, [field]: entry[field] + 1 } : entry),
     quizHistory: [...state.quizHistory, record],
-    ...reward(state, correct ? 15 : 5),
+    ...reward(state, correct ? rules.correct : rules.wrong),
   };
 }
