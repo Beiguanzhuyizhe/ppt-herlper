@@ -153,14 +153,20 @@ async function run() {
     if (app) {
       // The process belongs to this test launch and its isolated user-data directory only.
       const child = app.process();
-      const stop = setTimeout(() => { if (child.exitCode === null) child.kill(); }, 6000);
-      await app.close().catch(() => {});
-      clearTimeout(stop);
+      if (child.exitCode === null && !child.signalCode) {
+        const stopped = new Promise(resolve => child.once('exit', resolve));
+        const stop = setTimeout(() => { if (child.exitCode === null) child.kill(); }, 6000);
+        void app.close().catch(() => {});
+        await stopped;
+        clearTimeout(stop);
+      }
     }
-    const parent = path.dirname(fs.realpathSync(tmp));
-    if (path.relative(root, parent) === '' && path.basename(tmp).startsWith('ppt-smoke-')) {
-      fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 6, retryDelay: 250 });
-    }
+    const resolved = fs.realpathSync(tmp);
+    assert.equal(path.relative(root, path.dirname(resolved)), '');
+    assert.ok(path.basename(resolved).startsWith('ppt-smoke-'));
+    await fs.promises.rm(resolved, { recursive: true, maxRetries: 8, retryDelay: 250 });
+    assert.ok(!fs.existsSync(resolved));
+    console.log('Isolated profile removed');
   }
 }
 

@@ -1,10 +1,11 @@
 import { rules } from '../learning/data';
+import QuestionCard from '../components/QuestionCard';
 import QuizHistory from '../components/QuizHistory';
 import { useState, useEffect, useRef } from 'react';
 import { buildQuiz, type Item } from '../learning/quiz';
 import { useToday } from '../store/useToday';
-import { Card, Button, Typography, Space, Alert, Progress, Empty, Tag, message, Radio, Spin } from 'antd';
-import { ReloadOutlined, TrophyOutlined, CheckCircleFilled, CloseCircleFilled } from '@ant-design/icons';
+import { Card, Button, Typography, Space, Alert, Progress, Empty, Tag, message, Spin } from 'antd';
+import { ReloadOutlined, TrophyOutlined } from '@ant-design/icons';
 import { useStore } from '../store/useStore';
 import { generateQuiz } from '../services/api';
 import CatCompanion from '../components/CatCompanion';
@@ -63,6 +64,8 @@ export default function QuizPage({ openSettings }: { openSettings: () => void })
   const allAnswered = quizzes.length > 0 && quizzes.every((q) => q.answered);
   const correctCount = quizzes.filter((q) => q.selectedIndex === q.correctIndex).length;
 
+  const passed = correctCount / Math.max(quizzes.length, 1) >= 0.6;
+
   if (!apiKey.trim()) {
     return (
       <div style={{ maxWidth: 700, margin: '100px auto', textAlign: 'center' }}>
@@ -111,44 +114,7 @@ export default function QuizPage({ openSettings }: { openSettings: () => void })
       ) : (
         <>
           {quizzes.map((quiz, i) => (
-            <Card key={quiz.id} size="small" style={{ marginBottom: 12 }} title={`第 ${i + 1} 题`}
-              extra={quiz.answered ? (
-                quiz.selectedIndex === quiz.correctIndex
-                  ? <CheckCircleFilled style={{ color: '#52c41a', fontSize: 18 }} />
-                  : <CloseCircleFilled style={{ color: '#ff4d4f', fontSize: 18 }} />
-              ) : null}
-            >
-              <Text style={{ fontSize: 14, fontWeight: 500, display: 'block', marginBottom: 12 }}>{quiz.question}</Text>
-              <Radio.Group value={quiz.selectedIndex} onChange={(e) => handleAnswer(i, e.target.value)} disabled={quiz.answered}>
-                <Space direction="vertical" style={{ width: '100%' }}>
-                  {quiz.options.map((opt, j) => (
-                    <Radio key={j} value={j} style={{
-                      display: 'block',
-                      padding: '6px 12px',
-                      border: '1px solid #d9d9d9',
-                      borderRadius: 6,
-                      width: '100%',
-                      background: quiz.answered && j === quiz.correctIndex ? '#f6ffed' :
-                        quiz.answered && j === quiz.selectedIndex && j !== quiz.correctIndex ? '#fff2f0' : 'white',
-                      borderColor: quiz.answered && j === quiz.correctIndex ? '#52c41a' :
-                        quiz.answered && j === quiz.selectedIndex && j !== quiz.correctIndex ? '#ff4d4f' : '#d9d9d9',
-                      overflow: 'hidden',
-                    }}>
-                      <span style={{
-                        display: 'inline-block',
-                        maxWidth: 520,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                        verticalAlign: 'middle',
-                      }}>
-                        {opt}
-                      </span>
-                    </Radio>
-                  ))}
-                </Space>
-              </Radio.Group>
-            </Card>
+            <QuestionCard key={quiz.id} item={quiz} number={i + 1} onAnswer={answer => handleAnswer(i, answer)} />
           ))}
 
           {allAnswered && (
@@ -156,10 +122,10 @@ export default function QuizPage({ openSettings }: { openSettings: () => void })
               <Title level={4}>
                 得分：{correctCount} / {quizzes.length}
               </Title>
-              <Progress percent={Math.round((correctCount / quizzes.length) * 100)} status={correctCount / quizzes.length >= 0.6 ? 'success' : 'exception'} />
+              <Progress percent={Math.round((correctCount / quizzes.length) * 100)} status={passed ? 'success' : 'exception'} />
               <Alert
-                message={correctCount === quizzes.length ? '全部正确！太棒了！' : correctCount / quizzes.length >= 0.6 ? '不错，继续加油！' : '需要多复习一下哦'}
-                type={correctCount / quizzes.length >= 0.6 ? 'success' : 'warning'}
+                message={correctCount === quizzes.length ? '全部正确！太棒了！' : passed ? '不错，继续加油！' : '需要多复习一下哦'}
+                type={passed ? 'success' : 'warning'}
                 showIcon
                 style={{ marginTop: 12, marginBottom: 12 }}
               />
