@@ -12,7 +12,10 @@
     "build": "npm run build:renderer && node scripts/postbuild.js",
     "start": "electron .",
     "pack": "npm run build && electron-builder --win --x64",
-    "dist": "npm run build && electron-builder --win --x64 --publish never"
+    "dist": "npm run build && electron-builder --win --x64 --publish never",
+    "test": "tsx --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "test:browser": "tsx tests/browser.ts"
   },
   "dependencies": {
     "@ant-design/icons": "^5.6.0",
@@ -41,7 +44,11 @@
     "screenshot-desktop": "^1.15.0",
     "typescript": "^5.7.3",
     "vite": "^6.0.7",
-    "wait-on": "^8.0.3"
+    "wait-on": "^8.0.3",
+    "tsx": "^4.21.0",
+    "playwright": "^1.56.0",
+    "@xmldom/xmldom": "^0.9.8",
+    "@types/node": "^22.14.0"
   },
   "build": {
     "appId": "com.ppt-helper.app",
@@ -77,5 +84,8 @@
       "shortcutName": "PPT课堂助手",
       "uninstallDisplayName": "PPT课堂助手"
     }
+  },
+  "engines": {
+    "node": ">=22.12"
   }
 }
