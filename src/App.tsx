@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { BookOutlined, FilePptOutlined, DashboardOutlined, SettingOutlined, QuestionCircleOutlined, MenuFoldOutlined, MenuUnfoldOutlined } from '@ant-design/icons';
 import { message } from 'antd';
 import { useStore } from './store/useStore';
+import PageBoundary from './components/PageBoundary';
 import Dashboard from './pages/Dashboard';
 import dayjs from 'dayjs';
 import Dictionary from './pages/Dictionary';
@@ -27,6 +28,8 @@ interface ClipPopup {
 
 export default function App() {
   const [currentPage, setCurrentPage] = useState<PageKey>('dashboard');
+  const [returnTo, setReturnTo] = useState<PageKey>();
+  const openSettings = () => { setReturnTo(currentPage); setCurrentPage('settings'); };
   const sidebarCollapsed = useStore((s) => s.sidebarCollapsed);
   const setSidebarCollapsed = useStore((s) => s.setSidebarCollapsed);
   const clipboardMode = useStore((s) => s.clipboardMode);
@@ -104,8 +107,8 @@ export default function App() {
     switch (currentPage) {
       case 'dashboard': return <Dashboard />;
       case 'dictionary': return <Dictionary />;
-      case 'ppt': return <PPTViewer />;
-      case 'quiz': return <QuizPage />;
+      case 'ppt': return <PPTViewer openSettings={openSettings} />;
+      case 'quiz': return <QuizPage openSettings={openSettings} />;
       case 'settings': return <Settings />;
       default: return <Dashboard />;
     }
@@ -121,7 +124,7 @@ export default function App() {
           {pages.map((p) => (
             <div
               key={p.key}
-              onClick={() => setCurrentPage(p.key)}
+              onClick={() => { setReturnTo(undefined); setCurrentPage(p.key); }}
               style={{
                 padding: '10px 16px',
                 cursor: 'pointer',
@@ -151,7 +154,10 @@ export default function App() {
         </div>
       </div>
       <div className="app-content" style={{ position: 'relative' }}>
-        {renderPage()}
+        {currentPage === 'settings' && returnTo && (
+          <button className="return-link" onClick={() => { setCurrentPage(returnTo); setReturnTo(undefined); }}>← 返回原页面</button>
+        )}
+        <PageBoundary key={currentPage}>{renderPage()}</PageBoundary>
 
         {/* Clipboard popup overlay */}
         {clipPopup && (

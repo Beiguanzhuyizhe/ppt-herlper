@@ -16,7 +16,7 @@ interface QuizItem {
   answered: boolean;
 }
 
-export default function QuizPage() {
+export default function QuizPage({ openSettings }: { openSettings: () => void }) {
   const apiKey = useStore((s) => s.apiKey);
   const apiProvider = useStore((s) => s.apiProvider);
   const apiBaseUrl = useStore((s) => s.apiBaseUrl);
@@ -111,7 +111,7 @@ export default function QuizPage() {
     return (
       <div style={{ maxWidth: 700, margin: '100px auto', textAlign: 'center' }}>
         <Empty description="请先在设置中配置 API Key">
-          <Button type="primary" onClick={() => window.location.hash = '#settings'}>前往设置</Button>
+          <Button type="primary" onClick={openSettings}>前往设置</Button>
         </Empty>
       </div>
     );

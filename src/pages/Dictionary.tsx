@@ -39,6 +39,10 @@ export default function Dictionary() {
 
   const handleAdd = () => {
     if (!newTerm.trim()) return;
+    if (dictionary.some(d => d.term.toLowerCase() === newTerm.trim().toLowerCase() && d.course === (newCourse.trim() || '未分类'))) {
+      message.info('该课程已收录此词，请编辑原词条');
+      return;
+    }
     const entry: DictEntry = {
       id: Date.now().toString(),
       term: newTerm.trim(),

@@ -105,3 +105,5 @@ body {
   75% { filter: drop-shadow(0 0 6px #4d96ff); }
   100% { filter: drop-shadow(0 0 4px #ff6b6b); }
 }
+
+.return-link { border: 0; padding: 8px 0; color: #1768bc; background: transparent; cursor: pointer; }

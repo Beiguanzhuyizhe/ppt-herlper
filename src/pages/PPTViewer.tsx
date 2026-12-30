@@ -21,7 +21,7 @@ interface PopupState {
   history: { role: string; content: string }[];
 }
 
-export default function PPTViewer() {
+export default function PPTViewer({ openSettings }: { openSettings: () => void }) {
   const apiKey = useStore((s) => s.apiKey);
   const apiProvider = useStore((s) => s.apiProvider);
   const apiBaseUrl = useStore((s) => s.apiBaseUrl);
@@ -266,21 +266,6 @@ export default function PPTViewer() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  if (!hasApiKey) {
-    return (
-      <div style={{ maxWidth: 700, margin: '100px auto', textAlign: 'center' }}>
-        <Empty description={
-          <div>
-            <Title level={4}>请先配置 API Key</Title>
-            <Text type="secondary">在「设置」页面配置 DeepSeek 或通义千问的 API Key 后，才能使用 PPT 悬停释义功能</Text>
-          </div>
-        }>
-          <Button type="primary" onClick={() => window.location.hash = '#settings'}>前往设置</Button>
-        </Empty>
-      </div>
-    );
-  }
-
   // Parse current slide text into sentences with key terms
   const slideSentences = useMemo(() => {
     const text = slides[currentSlide]?.plainText || '';
@@ -310,6 +295,21 @@ export default function PPTViewer() {
     .filter(w => w.length >= 2)
     .filter((w, i, arr) => arr.indexOf(w) === i)
     .slice(0, 40) || [];
+
+  if (!hasApiKey) {
+    return (
+      <div style={{ maxWidth: 700, margin: '100px auto', textAlign: 'center' }}>
+        <Empty description={
+          <div>
+            <Title level={4}>请先配置 API Key</Title>
+            <Text type="secondary">在「设置」页面配置 DeepSeek 或通义千问的 API Key 后，才能使用 PPT 悬停释义功能</Text>
+          </div>
+        }>
+          <Button type="primary" onClick={openSettings}>前往设置</Button>
+        </Empty>
+      </div>
+    );
+  }
 
   return (
     <div className="ppt-viewer">

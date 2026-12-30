@@ -129,7 +129,7 @@ export const useStore = create<AppState>()(
       setSidebarCollapsed: (v) => set({ sidebarCollapsed: v }),
 
       addDictEntry: (entry) => set((s) => ({
-        dictionary: [...s.dictionary.filter((e) => e.term !== entry.term), entry],
+        dictionary: s.dictionary.some(d => d.course === entry.course && d.term === entry.term) ? s.dictionary : [...s.dictionary, entry],
       })),
       removeDictEntry: (id) => set((s) => ({
         dictionary: s.dictionary.filter((e) => e.id !== id),
