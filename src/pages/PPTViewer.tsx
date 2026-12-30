@@ -3,8 +3,9 @@ import { Upload, Button, Card, Typography, Spin, Space, Tag, Input, message, Too
 import { UploadOutlined, LeftOutlined, RightOutlined, BookOutlined, SendOutlined, FileTextOutlined } from '@ant-design/icons';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import PptxViewJS from 'pptxviewjs';
-import { parsePPTX, ParsedSlide } from '../services/pptParser';
+import { useDeck } from '../reader/useDeck';
+import PageCanvas from '../reader/PageCanvas';
+import { candidates, sentences } from '../reader/words';
 import { explainTerm, askFollowUp } from '../services/api';
 import { useStore, DictEntry, LearningSession } from '../store/useStore';
 import dayjs from 'dayjs';
@@ -33,20 +34,13 @@ export default function PPTViewer({ openSettings }: { openSettings: () => void }
   const addSession = useStore((s) => s.addSession);
   const hoverDelay = useStore((s) => s.hoverDelay);
 
-  const [slides, setSlides] = useState<ParsedSlide[]>([]);
-  const [currentSlide, setCurrentSlide] = useState(0);
-  const [pptTitle, setPptTitle] = useState('');
-  const [loading, setLoading] = useState(false);
+  const { deck, index: currentSlide, setIndex: setCurrentSlide, select: handleFile, close, error, loading } = useDeck();
+  const slides = deck?.slides ?? [];
+  const pptTitle = deck?.title ?? '';
   const [popup, setPopup] = useState<PopupState>({ visible: false, term: '', x: 0, y: 0, loading: false, content: '', history: [] });
   const [followUp, setFollowUp] = useState('');
-  const [canvasReady, setCanvasReady] = useState(false);
-  const [renderStatus, setRenderStatus] = useState<'idle' | 'ok' | 'error'>('idle');
-  const [currentFile, setCurrentFile] = useState<File | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  const viewerRef = useRef<any>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const canvasContainerRef = useRef<HTMLDivElement>(null);
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sessionStartRef = useRef<string | null>(null);
   const termsLearnedRef = useRef<Set<string>>(new Set());
@@ -54,89 +48,9 @@ export default function PPTViewer({ openSettings }: { openSettings: () => void }
 
   const hasApiKey = !!apiKey;
 
-  // Adaptive canvas sizing: fill container width, maintain aspect ratio
-  useEffect(() => {
-    if (!canvasContainerRef.current || !canvasRef.current || !canvasReady) return;
-    const container = canvasContainerRef.current;
-    const canvas = canvasRef.current;
-    const observer = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        const { width } = entry.contentRect;
-        if (width > 0 && canvas.width > 0) {
-          const aspectRatio = canvas.height / canvas.width;
-          const displayWidth = Math.min(width, 960);
-          const displayHeight = displayWidth * aspectRatio;
-          canvas.style.width = `${displayWidth}px`;
-          canvas.style.height = `${displayHeight}px`;
-        }
-      }
-    });
-    observer.observe(container);
-    return () => observer.disconnect();
-  }, [canvasReady]);
-
-  const handleFile = useCallback(async (file: File) => {
-    setLoading(true);
-    setCanvasReady(false);
-    setRenderStatus('idle');
-    setCurrentFile(file);
-    termsLearnedRef.current = new Set();
-    sessionStartRef.current = null;
-    setCurrentSlide(0);
-
-    try {
-      // Step 1: Parse text for hover functionality
-      const result = await parsePPTX(file);
-      setSlides(result.slides);
-      setPptTitle(result.title);
-
-      // Step 2: Initialize pptxviewjs for canvas rendering
-      if (!viewerRef.current) {
-        viewerRef.current = new PptxViewJS.PPTXViewer({ debug: false });
-      }
-      const buffer = await file.arrayBuffer();
-      await viewerRef.current.loadFile(buffer);
-      setCanvasReady(true);
-
-      // Step 3: Verify canvas renders successfully
-      setTimeout(() => {
-        const canvas = canvasRef.current;
-        if (canvas) {
-          try {
-            const ctx = canvas.getContext('2d');
-            if (ctx) {
-              const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-              const hasContent = imageData.data.some(v => v !== 0);
-              setRenderStatus(hasContent ? 'ok' : 'error');
-            }
-          } catch { setRenderStatus('error'); }
-        }
-      }, 500);
-
-      message.success(`已加载 ${result.slides.length} 页幻灯片`);
-    } catch (e) {
-      const errMsg = (e as Error).message;
-      message.error('PPT 解析失败：' + errMsg);
-      setRenderStatus('error');
-    }
-    setLoading(false);
-  }, []);
-
-  // Render slide to canvas when slide changes or canvas becomes ready
-  useEffect(() => {
-    if (!viewerRef.current || !canvasRef.current || !canvasReady) return;
-    viewerRef.current.renderSlide(currentSlide, canvasRef.current);
-  }, [currentSlide, canvasReady]);
-
-  // Clean up pptxviewjs on unmount and save learning session
-  useEffect(() => {
-    return () => {
-      saveSessionRef.current();
-      if (viewerRef.current) {
-        viewerRef.current.destroy();
-        viewerRef.current = null;
-      }
-    };
+  useEffect(() => () => {
+    if (hoverTimer.current) clearTimeout(hoverTimer.current);
+    saveSessionRef.current();
   }, []);
 
   const handleWordHover = useCallback((word: string, e: React.MouseEvent) => {
@@ -266,35 +180,14 @@ export default function PPTViewer({ openSettings }: { openSettings: () => void }
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Parse current slide text into sentences with key terms
-  const slideSentences = useMemo(() => {
-    const text = slides[currentSlide]?.plainText || '';
-    if (!text.trim()) return [];
-    // Split by sentence-ending punctuation (Chinese + English)
-    const raw = text.split(/(?<=[。！？.!?\n])\s*/).filter(s => s.trim().length > 0);
-    return raw.map(s => {
-      const trimmed = s.trim();
-      // Extract potential key terms from this sentence
-      const terms = (trimmed.match(/[a-zA-Z]{3,}(?:'s)?|[一-鿿]{2,6}(?=[一-鿿]|[\s，。；：])/g) || [])
-        .map(t => t.replace(/[^a-zA-Z一-鿿]/g, ''))
-        .filter(t => t.length >= 2)
-        .filter((t, i, arr) => arr.indexOf(t) === i)
-        .slice(0, 8);
-      const termDefs = terms.map(t => ({
-        term: t,
-        definition: dictionary.find(d => d.term.toLowerCase() === t.toLowerCase())?.definition || '',
-      }));
-      return { text: trimmed, keyTerms: termDefs };
-    });
-  }, [slides, currentSlide, dictionary]);
-
-  // Collect unique important words from current slide for hover tags
-  const slideWords = slides[currentSlide]?.elements
-    .flatMap(el => el.text.split(/[\s,，。；;：:、！!?？()（）\[\]【】]+/))
-    .map(w => w.replace(/^[^a-zA-Z一-鿿0-9]+|[^a-zA-Z一-鿿0-9]+$/g, ''))
-    .filter(w => w.length >= 2)
-    .filter((w, i, arr) => arr.indexOf(w) === i)
-    .slice(0, 40) || [];
+  const pageText = slides[currentSlide]?.plainText ?? '';
+  const slideWords = useMemo(() => candidates(pageText), [pageText]);
+  const slideSentences = useMemo(() => sentences(pageText).map(text => ({
+    text,
+    keyTerms: candidates(text, 8).map(term => ({
+      term, definition: dictionary.find(d => d.term === term && d.course === pptTitle)?.definition ?? '',
+    })),
+  })), [pageText, dictionary, pptTitle]);
 
   if (!hasApiKey) {
     return (
@@ -313,12 +206,14 @@ export default function PPTViewer({ openSettings }: { openSettings: () => void }
 
   return (
     <div className="ppt-viewer">
-      {slides.length === 0 ? (
+      {!deck ? (
         <Card style={{ textAlign: 'center', padding: '60px 20px' }}>
+          {error && <Alert type="error" message={error} />}
+          {loading && <Spin />}
           <Upload.Dragger accept=".pptx" showUploadList={false} beforeUpload={handleFile}>
             <p style={{ fontSize: 48, marginBottom: 12 }}>📄</p>
             <Title level={4}>点击或拖拽上传 PPTX 文件</Title>
-            <Text type="secondary">仅支持 .pptx 格式，悬停任意词语即可查看解释</Text>
+            <Text type="secondary">仅支持 .pptx 格式，悬停页面下方的词语标签即可查看解释</Text>
           </Upload.Dragger>
         </Card>
       ) : (
@@ -328,8 +223,6 @@ export default function PPTViewer({ openSettings }: { openSettings: () => void }
               <Title level={4} style={{ margin: 0 }}>{pptTitle || 'PPT 阅读'}</Title>
               <Space size={8}>
                 <Text type="secondary">第 {currentSlide + 1} / {slides.length} 页</Text>
-                {renderStatus === 'ok' && <Tag color="success" style={{ fontSize: 11, margin: 0 }}>渲染正常</Tag>}
-                {renderStatus === 'error' && <Tag color="error" style={{ fontSize: 11, margin: 0 }}>渲染异常</Tag>}
               </Space>
             </div>
             <Space>
@@ -340,10 +233,8 @@ export default function PPTViewer({ openSettings }: { openSettings: () => void }
               <Button icon={<RightOutlined />} onClick={() => handleSlideChange(Math.min(slides.length - 1, currentSlide + 1))} disabled={currentSlide === slides.length - 1}>下一页</Button>
               <Button icon={<UploadOutlined />} onClick={() => {
                 saveSession();
-                setSlides([]);
-                setPptTitle('');
-                setCanvasReady(false);
-                if (viewerRef.current) { viewerRef.current.destroy(); viewerRef.current = null; }
+                close();
+                setPopup(p => ({ ...p, visible: false }));
               }}>更换PPT</Button>
             </Space>
           </div>
@@ -351,14 +242,8 @@ export default function PPTViewer({ openSettings }: { openSettings: () => void }
           <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               {/* pptxviewjs Canvas — preserves original PPT formatting */}
-              <Card className="ppt-slide" loading={loading} style={{ overflow: 'auto', textAlign: 'center', padding: canvasReady ? 0 : 24, minHeight: 300 }}>
-                {canvasReady ? (
-                  <div ref={canvasContainerRef} style={{ width: '100%', display: 'flex', justifyContent: 'center' }}>
-                    <canvas ref={canvasRef} style={{ display: 'block' }} />
-                  </div>
-                ) : (
-                  <Spin />
-                )}
+              <Card className="ppt-slide">
+                <PageCanvas key={deck.documentId + currentSlide} deck={deck} index={currentSlide} />
               </Card>
 
               {/* Interactive word tags for hover-to-explain */}
