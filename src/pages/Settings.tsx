@@ -1,4 +1,4 @@
-import React from 'react';
+import type { Mode } from '../shared/contracts';
 import { Card, Form, Input, Select, Slider, Switch, Typography, Divider, Space, Tag, Button, message, Alert } from 'antd';
 import { KeyOutlined, RobotOutlined, ThunderboltOutlined, SmileOutlined, ExperimentOutlined } from '@ant-design/icons';
 import { useStore } from '../store/useStore';
@@ -24,14 +24,23 @@ export default function Settings() {
   const currentProvider = providerOptions.find((p) => p.value === store.apiProvider);
   const availableModels = currentProvider?.models || [];
 
-  const resetToDefaults = () => {
+  const change = async (name: Mode, value: boolean) => {
+    try {
+      store.receiveModes(await window.electronAPI.setMode(name, value));
+      return true;
+    } catch {
+      message.warning('调整开关失败，请检查桌面应用');
+      return false;
+    }
+  };
+  const resetToDefaults = async () => {
     store.setApiProvider('deepseek');
     store.setModelName('deepseek-chat');
     store.setPersonality('academic');
     store.setHoverDelay(500);
-    store.setClipboardMode(true);
-    store.setOcrMode(false);
-    message.success('已恢复默认设置');
+    store.setApiBaseUrl('');
+    const changed = await Promise.all([change('clipboard', false), change('ocr', false)]);
+    if (changed.every(Boolean)) message.success('已恢复默认设置');
   };
 
   return (
@@ -113,19 +122,24 @@ export default function Settings() {
             />
           </Form.Item>
 
+          <Alert type="info" showIcon style={{ marginBottom: 12 }}
+            message="启动时两种模式均关闭。开启后，复制的文字或光标附近识别的词语将发送给配置的模型。关闭主窗口后仍会在托盘运行。" />
+          {store.revision === 0 && store.previousModes && <p>
+            上次偏好 · 剪贴板{store.previousModes.clipboard ? '开' : '关'}，OCR {store.previousModes.ocr ? '开' : '关'}。本次需手动开启。
+          </p>}
           <Space direction="vertical" style={{ width: '100%' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span><Tag>剪贴板模式</Tag> 复制文本时自动弹出解释</span>
-              <Switch checked={store.clipboardMode} onChange={(v) => store.setClipboardMode(v)} />
+              <Switch disabled={store.revision < 0} checked={store.clipboardMode} onChange={(v) => change('clipboard', v)} />
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span><Tag>OCR 模式</Tag> <Text type="secondary">（试验性）</Text> 鼠标悬停自动识别屏幕文字</span>
-              <Switch checked={store.ocrMode} onChange={(v) => store.setOcrMode(v)} />
+              <Switch disabled={store.revision < 0} checked={store.ocrMode} onChange={(v) => change('ocr', v)} />
             </div>
           </Space>
 
           {store.ocrMode && (
-            <Alert message="OCR 模式通过截取屏幕区域并识别文字实现，可能存在延迟和识别不准确的问题" type="warning" showIcon style={{ marginTop: 12, fontSize: 12 }} />
+            <Alert message="OCR 模式会在本机识别光标所在屏幕的图像，可能存在延迟和识别不准确的问题" type="warning" showIcon style={{ marginTop: 12, fontSize: 12 }} />
           )}
         </Form>
       </Card>
@@ -133,7 +147,7 @@ export default function Settings() {
       {/* About */}
       <Card title={<span><ExperimentOutlined /> 关于</span>} size="small" style={{ marginBottom: 16 }}>
         <p style={{ fontSize: 13, color: '#666', marginBottom: 8 }}>
-          PPT 课堂助手 v1.0.0
+          PPT 课堂助手 v1.3.0
         </p>
         <p style={{ fontSize: 13, color: '#666', marginBottom: 8 }}>
           功能：悬停释义、词典管理、学习总结、每日测验、猫猫养成

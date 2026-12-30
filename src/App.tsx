@@ -27,11 +27,15 @@ export default function App() {
   const sidebarCollapsed = useStore((s) => s.sidebarCollapsed);
   const setSidebarCollapsed = useStore((s) => s.setSidebarCollapsed);
   const storageError = useStore(s => s.storageError);
-  const ocrMode = useStore(s => s.ocrMode);
+  const modeError = useStore(s => s.modeError);
   useEffect(() => {
     const api = window.electronAPI;
-    if (api) void (ocrMode ? api.startOcr() : api.stopOcr()).catch(() => message.warning('OCR 未启动'));
-  }, [ocrMode]);
+    if (!api) return;
+    const receive = useStore.getState().receiveModes;
+    const off = api.onModes(receive);
+    void api.getModes().then(receive).catch(() => message.warning('获取桌面开关状态失败'));
+    return off;
+  }, []);
 
   const renderPage = () => {
     switch (currentPage) {
@@ -87,6 +91,7 @@ export default function App() {
         {currentPage === 'settings' && returnTo && (
           <button className="return-link" onClick={() => { setCurrentPage(returnTo); setReturnTo(undefined); }}>← 返回原页面</button>
         )}
+        {modeError && <Alert type="warning" message={modeError} showIcon />}
         {storageError && <Alert type="warning" message={storageError} showIcon />}
         <PageBoundary key={currentPage}>{renderPage()}</PageBoundary>
 

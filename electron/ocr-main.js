@@ -1,95 +1,57 @@
-// OCR service running in the main process
-// Uses tesseract.js (CJS compatible) and Electron's desktopCapturer
+const fs = require('fs');
 
-let ocrInterval = null;
-let ocrEnabled = false;
-let lastOcrWord = '';
-let mainWindowRef = null;
-
-function extractWordsNearCursor(words, cursorX, cursorY, displayBounds) {
-  let closestWord = null;
-  let closestDist = Infinity;
-
-  for (const w of words) {
-    const cx = (w.bbox.x0 + w.bbox.x1) / 2 + (displayBounds?.x || 0);
-    const cy = (w.bbox.y0 + w.bbox.y1) / 2 + (displayBounds?.y || 0);
-    const dist = Math.sqrt((cx - cursorX) ** 2 + (cy - cursorY) ** 2);
-
-    if (dist < 200 && dist < closestDist && w.text.trim().length >= 2) {
-      // Filter punctuation-only words
-      if (/[a-zA-Z一-鿿0-9]/.test(w.text)) {
-        closestWord = w.text.trim();
-        closestDist = dist;
-      }
+function nearestWord(words, cursor, bounds, size) {
+  if (!size.width || !size.height) return '';
+  let best = '', distance = 200;
+  for (const { text, bbox } of words) {
+    const x = bounds.x + (bbox.x0 + bbox.x1) * bounds.width / (2 * size.width);
+    const y = bounds.y + (bbox.y0 + bbox.y1) * bounds.height / (2 * size.height);
+    const delta = Math.hypot(x - cursor.x, y - cursor.y);
+    if (delta < distance && text.trim().length >= 2 && /[\p{L}\p{N}]/u.test(text)) {
+      best = text.trim();
+      distance = delta;
     }
   }
-
-  return closestWord;
+  return best;
 }
 
-async function runOcrCycle(desktopCapturer, screen) {
+async function recognize(image) {
+  const { createWorker } = require('tesseract.js');
+  const languages = ['chi_sim', 'eng'].map(code => ({
+    code,
+    data: fs.readFileSync(require.resolve('@tesseract.js-data/' + code +
+      '/4.0.0_best_int/' + code + '.traineddata.gz')),
+  }));
+  const worker = await createWorker(languages, 1, { cacheMethod: 'none' });
   try {
-    const sources = await desktopCapturer.getSources({
-      types: ['screen'],
-      thumbnailSize: { width: 1920, height: 1080 },
-    });
-
-    const source = sources[0];
-    if (!source || !source.thumbnail || source.thumbnail.isEmpty()) return null;
-
-    const imgBuffer = source.thumbnail.toPNG();
-    const cursorPos = screen.getCursorScreenPoint();
-    const display = screen.getPrimaryDisplay();
-
-    // Run OCR via tesseract.js (lazy-loaded CJS)
-    const Tesseract = require('tesseract.js');
-    const { data } = await Tesseract.recognize(imgBuffer, 'chi_sim+eng', {
-      logger: () => {},
-    });
-
-    const words = data.words.map((w) => ({
-      text: w.text.trim(),
-      bbox: { x0: w.bbox.x0, y0: w.bbox.y0, x1: w.bbox.x1, y1: w.bbox.y1 },
-    }));
-
-    const nearWord = extractWordsNearCursor(words, cursorPos.x, cursorPos.y, display.bounds);
-
-    if (nearWord && nearWord !== lastOcrWord) {
-      lastOcrWord = nearWord;
-      return { word: nearWord, position: cursorPos };
-    }
-  } catch {
-    // OCR cycle failed silently
+    return (await worker.recognize(image)).data.words;
+  } finally {
+    await worker.terminate();
   }
-
-  return null;
 }
 
-function startOcrMain(desktopCapturer, screen, mainWindow) {
-  if (ocrInterval) return;
-  ocrEnabled = true;
-  mainWindowRef = mainWindow;
-
-  ocrInterval = setInterval(async () => {
-    if (!ocrEnabled || !mainWindowRef || mainWindowRef.isDestroyed()) return;
-
-    const result = await runOcrCycle(desktopCapturer, screen);
-    if (result) {
-      mainWindowRef.webContents.send('ocr-word', {
-        text: result.word,
-        position: result.position,
+function ocrSource({ desktopCapturer, screen }, identify = recognize) {
+  let epoch = 0;
+  return {
+    delay: 4000,
+    error: 'OCR 无法读取显示器或识别文字，已停止。请检查屏幕权限及语言文件。',
+    stop() { epoch++; },
+    async read() {
+      const token = epoch;
+      const position = screen.getCursorScreenPoint();
+      const { id, bounds } = screen.getDisplayNearestPoint(position);
+      const sources = await desktopCapturer.getSources({
+        types: ['screen'], thumbnailSize: { width: bounds.width, height: bounds.height },
       });
-    }
-  }, 4000);
+      if (token !== epoch) return;
+      const source = sources.find(item => item.display_id === String(id)) ??
+        (sources.length === 1 && !sources[0].display_id ? sources[0] : undefined);
+      if (!source || source.thumbnail.isEmpty()) throw new Error('Display unavailable');
+      const size = source.thumbnail.getSize();
+      const words = await identify(source.thumbnail.toPNG());
+      if (token !== epoch) return;
+      return { text: nearestWord(words, position, bounds, size), position };
+    },
+  };
 }
-
-function stopOcrMain() {
-  ocrEnabled = false;
-  if (ocrInterval) {
-    clearInterval(ocrInterval);
-    ocrInterval = null;
-  }
-  lastOcrWord = '';
-}
-
-module.exports = { runOcrCycle, startOcrMain, stopOcrMain };
+module.exports = { nearestWord, recognize, ocrSource };

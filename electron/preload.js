@@ -13,9 +13,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   showSystemPopup: view => ipcRenderer.invoke('show-system-popup', view),
   hideSystemPopup: id => ipcRenderer.invoke('hide-system-popup', id),
   onPopupAction: listen('popup-action'),
-  startOcr: () => ipcRenderer.invoke('ocr-start'),
-  stopOcr: () => ipcRenderer.invoke('ocr-stop'),
+  getModes: () => ipcRenderer.invoke('get-modes'),
+  setMode: (name, enabled) => ipcRenderer.invoke('set-mode', name, enabled),
+  onModes: listen('modes-changed'),
   onClipboardText: listen('clipboard-text'),
   onOcrWord: listen('ocr-word'),
-  onHoverModeChanged: listen('hover-mode-changed'),
 });

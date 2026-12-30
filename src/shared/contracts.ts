@@ -17,6 +17,9 @@ export type Lookup = {
 export type PopupView = Pick<Lookup, 'id' | 'term' | 'source' | 'position' | 'loading' | 'error' | 'saved' | 'history'>;
 export type Action = { id: string; kind: 'close' | 'collect' | 'ask'; question?: string };
 
+export type Mode = 'clipboard' | 'ocr';
+export type Modes = Record<Mode, boolean> & { revision: number; error?: string };
+
 declare global {
   interface Window {
     electronAPI: {
@@ -26,9 +29,9 @@ declare global {
       hideSystemPopup: (id: string) => Promise<void>;
       onPopupAction: (cb: (action: Action) => void) => () => void;
       onClipboardText: (cb: (data: Capture) => void) => () => void;
-      onHoverModeChanged: (cb: (active: boolean) => void) => () => void;
-      startOcr: () => Promise<boolean>;
-      stopOcr: () => Promise<boolean>;
+      getModes(): Promise<Modes>;
+      setMode(name: Mode, enabled: boolean): Promise<Modes>;
+      onModes(cb: (value: Modes) => void): () => void;
       onOcrWord: (callback: (data: { text: string; position: { x: number; y: number } }) => void) => () => void;
     };
   }

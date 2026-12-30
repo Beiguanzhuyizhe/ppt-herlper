@@ -1,3 +1,4 @@
+import type { Modes } from '../shared/contracts';
 import { answer, type Item } from '../learning/quiz';
 import { create } from 'zustand';
 import dayjs from 'dayjs';
@@ -15,8 +16,9 @@ interface State extends Learning, Settings {
   setModelName(value: string): void;
   setPersonality(value: string): void;
   setHoverDelay(value: number): void;
-  setClipboardMode(value: boolean): void;
-  setOcrMode(value: boolean): void;
+  revision: number;
+  modeError?: string;
+  receiveModes(value: Modes): void;
   setSidebarCollapsed(value: boolean): void;
   setActiveSkin(value: string): void;
   addDictEntry(entry: Submission, distinctCase?: boolean): ReturnType<typeof collectTerm>['kind'];
@@ -47,8 +49,14 @@ export const useStore = create<State>((set, get) => ({
   setModelName: modelName => set({ modelName }),
   setPersonality: personality => set({ personality }),
   setHoverDelay: hoverDelay => set({ hoverDelay }),
-  setClipboardMode: clipboardMode => set({ clipboardMode }),
-  setOcrMode: ocrMode => set({ ocrMode }),
+  revision: -1, clipboardMode: false, ocrMode: false,
+  receiveModes({ clipboard, ocr, revision, error }) {
+    if (revision <= get().revision) return;
+    set({
+      revision, clipboardMode: clipboard, ocrMode: ocr, modeError: error,
+      previousModes: revision ? { clipboard, ocr } : get().previousModes,
+    });
+  },
   setSidebarCollapsed: sidebarCollapsed => set({ sidebarCollapsed }),
   setActiveSkin: activeSkin => {
     if (get().unlockedSkins.includes(activeSkin)) set({ activeSkin });
